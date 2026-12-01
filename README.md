@@ -187,6 +187,26 @@ Codex version, and the failing action when
   action list, and press it to cycle through focus, permissions, context,
   model, reasoning, usage, and input.
 
+### Google Antigravity keys
+
+Three keys read [Google Antigravity](https://antigravity.google) and need no
+settings. Find them in the action list as **Antigravity Left**, **Antigravity
+Context**, and **Antigravity Permissions**.
+
+| Key                     | Shows                                                         | Press                                   |
+| ----------------------- | ------------------------------------------------------------- | --------------------------------------- |
+| Antigravity Left        | One quota bucket: a model group's weekly or five-hour limit   | Step to the next bucket                 |
+| Antigravity Context     | Context left in the conversation viewed most recently         | Refresh now                             |
+| Antigravity Permissions | The open conversation's preset, as named in its composer menu | Request Review → Default → Auto → Turbo |
+
+Usage and context come from Antigravity's own language server on `localhost`,
+using the port and per-launch token it writes under
+`~/.gemini/antigravity/daemon/`; nothing is read from the screen and no account
+credential is touched. Permissions drive the preset menu in the conversation's
+composer through macOS Accessibility, and report success only once that menu
+shows the chosen preset. Antigravity does not need to be in front. The keys
+show **NOT OPEN** while Antigravity is closed.
+
 ### Live status colors
 
 | State                       | Color     |
@@ -330,6 +350,13 @@ Include the plugin build SHA printed by `npm run doctor -- --json`.
   is replaced.
 - Stream Deck preserves customized profiles during plugin upgrades; profiles
   do not auto-update in place.
+- Codex chats that run on another machine over SSH show no focus, context,
+  model, effort, or permissions: the companion reads Codex state stored on this
+  Mac, and a remote chat's transcript lives on the remote host. Account usage
+  still works.
+- Antigravity keys are not part of "Follow active app" or the bundled profiles;
+  add them from the action list. With several Antigravity conversations open in
+  one window, the Permissions key fails closed rather than guess.
 
 ## Build from source
 

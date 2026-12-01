@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## 0.3.0-beta.3 — 2026-11-14
 
+- Update to Stream Deck SDK 3.0.7, CLI 1.10.6, and current build and test
+  dependencies; run CI and releases on the macos-15 runner.
 - Add three Google Antigravity keys that read its local language server (no
   screen reading): Antigravity Left (each model group's weekly and five-hour
   quota), Antigravity Context, and Antigravity Permissions (steps the open
