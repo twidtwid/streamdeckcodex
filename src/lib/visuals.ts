@@ -283,7 +283,7 @@ const MODE_ACCENT: [RegExp, string][] = [
   [/accept/i, "#7EE787"],
   [/^plan/i, "#C8A4FF"],
   [/^auto/i, "#E7A589"],
-  [/^(manual|ask|review)/i, "#79C0FF"],
+  [/^(manual|ask|review|request)/i, "#79C0FF"],
   [/^turbo/i, "#FFD166"],
   [/^default/i, "#7EE787"],
 ];

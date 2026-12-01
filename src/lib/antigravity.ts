@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ContextSnapshot, UsageSnapshot } from "../types.js";
+import { invoke, type NativeControlResult } from "./codex-ui-control.js";
 
 /**
  * Google Antigravity runs a local language server that answers quota,
@@ -14,20 +15,6 @@ const SERVICE = "exa.language_server_pb.LanguageServerService";
 const REQUEST_TIMEOUT_MS = 2_500;
 const QUOTA_CACHE_MS = 30_000;
 const LIVE_CACHE_MS = 3_000;
-const PRESET_PREFIX = "AGENT_PERMISSION_PRESET_";
-
-/** The presets the server keeps distinct; every other value reads back as Default. */
-export const ANTIGRAVITY_PRESETS = [
-  "REQUEST_REVIEW",
-  "DEFAULT",
-  "TURBO",
-] as const;
-export type AntigravityPreset = (typeof ANTIGRAVITY_PRESETS)[number];
-export const ANTIGRAVITY_PRESET_LABEL: Record<AntigravityPreset, string> = {
-  REQUEST_REVIEW: "Review",
-  DEFAULT: "Default",
-  TURBO: "Turbo",
-};
 
 export interface AntigravityQuotaBucket {
   /** First word of the quota group, e.g. "GEMINI" or "CLAUDE". */
@@ -169,37 +156,28 @@ export function parseAntigravityContext(
   return undefined;
 }
 
-export function parseAntigravityPreset(
-  response: unknown,
-): AntigravityPreset | undefined {
-  const value = String((response as any)?.globalPreset ?? "").slice(
-    PRESET_PREFIX.length,
-  );
-  return (ANTIGRAVITY_PRESETS as readonly string[]).includes(value)
-    ? (value as AntigravityPreset)
-    : undefined;
-}
-
-export function nextAntigravityPreset(
-  current: AntigravityPreset,
-): AntigravityPreset {
-  return ANTIGRAVITY_PRESETS[
-    (ANTIGRAVITY_PRESETS.indexOf(current) + 1) % ANTIGRAVITY_PRESETS.length
-  ]!;
-}
-
 export class AntigravityStore {
   quota: AntigravityQuotaBucket[] = [];
   context: ContextSnapshot | undefined;
-  preset: AntigravityPreset | undefined;
+  /** The open conversation's preset as its composer names it. */
+  preset: string | undefined;
+  #presetAt = 0;
+  #presetRead: Promise<void> | undefined;
   reason: AntigravityReason | undefined = "NOT OPEN";
   #quotaAt = 0;
   #liveAt = 0;
   #refreshing: Promise<void> | undefined;
   readonly #daemon: () => Daemon | undefined;
+  readonly #native: (request: "read" | "cycle") => Promise<NativeControlResult>;
 
-  constructor(daemon: () => Daemon | undefined = findAntigravityDaemon) {
+  constructor(
+    daemon: () => Daemon | undefined = findAntigravityDaemon,
+    native: (request: "read" | "cycle") => Promise<NativeControlResult> = (
+      request,
+    ) => invoke("antigravity-permission", request, 8_000),
+  ) {
     this.#daemon = daemon;
+    this.#native = native;
   }
 
   async #call(method: string, body: unknown = {}): Promise<unknown> {
@@ -234,7 +212,6 @@ export class AntigravityStore {
     if (!this.#daemon()) {
       this.quota = [];
       this.context = undefined;
-      this.preset = undefined;
       this.reason = "NOT OPEN";
       this.#quotaAt = this.#liveAt = 0;
       return;
@@ -242,9 +219,6 @@ export class AntigravityStore {
     try {
       if (force || now - this.#liveAt >= LIVE_CACHE_MS) {
         this.#liveAt = now;
-        this.preset = parseAntigravityPreset(
-          await this.#call("GetPermissionSettings"),
-        );
         const conversation = latestAntigravityConversation(
           await this.#call("GetAllCascadeTrajectories"),
         );
@@ -274,23 +248,38 @@ export class AntigravityStore {
     }
   }
 
-  /** Apply the next preset and return what the server then reports. */
-  async cyclePreset(): Promise<AntigravityPreset> {
-    const current = parseAntigravityPreset(
-      await this.#call("GetPermissionSettings"),
-    );
-    if (!current) throw new Error("Antigravity reported no known preset.");
-    const wanted = nextAntigravityPreset(current);
-    await this.#call("UpdatePermissionSettings", {
-      preset: PRESET_PREFIX + wanted,
-    });
-    const applied = parseAntigravityPreset(
-      await this.#call("GetPermissionSettings"),
-    );
-    this.preset = applied;
-    if (applied !== wanted)
-      throw new Error(`Antigravity kept ${applied ?? "an unknown preset"}.`);
-    return applied;
+  /**
+   * The preset lives in the conversation's composer popup, not in the server:
+   * the server's global value only feeds the popup's "Default" entry. Reads
+   * are throttled and run only while a permissions key is visible.
+   */
+  refreshPreset(now = Date.now()): Promise<void> {
+    if (now - this.#presetAt < LIVE_CACHE_MS) return Promise.resolve();
+    this.#presetAt = now;
+    this.#presetRead ??= this.#permission("read")
+      .then((preset) => {
+        this.preset = preset;
+      })
+      .catch(() => {
+        this.preset = undefined;
+      })
+      .finally(() => {
+        this.#presetRead = undefined;
+      });
+    return this.#presetRead;
+  }
+
+  /** Choose the next preset the popup offers and return what it then shows. */
+  async cyclePreset(): Promise<string> {
+    this.preset = await this.#permission("cycle");
+    this.#presetAt = Date.now();
+    return this.preset;
+  }
+
+  async #permission(request: "read" | "cycle"): Promise<string> {
+    const result = await this.#native(request);
+    if (!result.model) throw new Error(result.message);
+    return result.model;
   }
 }
 

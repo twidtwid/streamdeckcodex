@@ -94,6 +94,7 @@ export function invoke(
     | "target-capture"
     | "target-check"
     | "provider-read"
+    | "antigravity-permission"
     | "claude",
   requested?: string,
   timeoutMs?: number,

@@ -19,6 +19,7 @@ let threadId = arguments.count > 2 ? arguments[2] : nil
 
 runFixtureAction(action, arguments: arguments)
 runProviderAction(action, requested: requested)
+runAntigravityAction(action, requested: requested)
 
 var accessibilityInitialization = "not attempted"
 do {
