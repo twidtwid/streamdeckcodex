@@ -1,14 +1,16 @@
 import {
   closeSync,
+  existsSync,
   fstatSync,
   openSync,
+  readdirSync,
   readFileSync,
   readSync,
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import type {
   AgentSnapshot,
   ContextSnapshot,
@@ -73,6 +75,121 @@ interface ThreadRow {
   spawn_status: string | null;
 }
 
+interface ThreadSchema {
+  columns: Set<string>;
+  spawnColumns: Set<string>;
+}
+
+interface SqliteNamedRow {
+  name: string;
+}
+
+/** Root user chats use `/root` or leave this unset; nested paths are sub-sessions. */
+const ROOT_AGENT_PATH = "/root";
+
+function tableColumns(database: StoreDatabase, table: string): Set<string> {
+  return new Set(
+    (
+      database
+        .prepare(`PRAGMA table_info(${table})`)
+        .all() as unknown as SqliteNamedRow[]
+    )
+      .map((column) => column.name)
+      .filter(Boolean),
+  );
+}
+
+function inspectThreadSchema(database: StoreDatabase): ThreadSchema {
+  const columns = tableColumns(database, "threads");
+  const spawnTable = database
+    .prepare(
+      `SELECT name FROM sqlite_master
+       WHERE type = 'table' AND name = 'thread_spawn_edges'`,
+    )
+    .get() as SqliteNamedRow | undefined;
+  return {
+    columns,
+    spawnColumns:
+      spawnTable?.name === "thread_spawn_edges"
+        ? tableColumns(database, "thread_spawn_edges")
+        : new Set(),
+  };
+}
+
+/**
+ * Exclude Codex-internal sub-sessions using structured metadata only.
+ * Titles are never consulted: a user chat named "Guardian" must remain visible.
+ *
+ * Signals, each optional and used only when present in this database:
+ * - threads.archived = 1
+ * - threads.thread_source = 'subagent'
+ * - threads.source JSON with a `subagent` property
+ * - threads.agent_path set to a non-root path
+ * - a row in thread_spawn_edges whose child is this thread
+ */
+function userFacingThreadPredicate(schema: ThreadSchema): string {
+  const clauses: string[] = [];
+  if (schema.columns.has("archived")) {
+    clauses.push(`t.archived = 0`);
+  }
+  if (schema.columns.has("thread_source")) {
+    clauses.push(`t.thread_source IS NOT 'subagent'`);
+  }
+  if (schema.columns.has("source")) {
+    clauses.push(
+      `CASE
+         WHEN json_valid(t.source)
+         THEN json_extract(t.source, '$.subagent')
+       END IS NULL`,
+    );
+  }
+  if (schema.columns.has("agent_path")) {
+    clauses.push(
+      `(t.agent_path IS NULL OR t.agent_path = '' OR t.agent_path = '${ROOT_AGENT_PATH}')`,
+    );
+  }
+  if (schema.spawnColumns.has("child_thread_id")) {
+    clauses.push(
+      `NOT EXISTS (
+             SELECT 1 FROM thread_spawn_edges child
+             WHERE child.child_thread_id = t.id
+           )`,
+    );
+  }
+  return clauses.length === 0 ? "" : `AND ${clauses.join("\n           AND ")}`;
+}
+
+function threadSelectSql(
+  schema: ThreadSchema,
+  kind: "recent" | "focused",
+): string {
+  const spawnStatus =
+    schema.spawnColumns.has("status") &&
+    schema.spawnColumns.has("child_thread_id")
+      ? `(SELECT MAX(child.status) FROM thread_spawn_edges child
+               WHERE child.child_thread_id = t.id) AS spawn_status`
+      : "NULL AS spawn_status";
+  const visibility = userFacingThreadPredicate(schema);
+  const recencyFilter =
+    kind === "recent"
+      ? `AND t.preview <> ''
+           AND t.recency_at_ms >= ?`
+      : "AND t.id = ?";
+  const orderLimit =
+    kind === "recent"
+      ? `ORDER BY t.recency_at_ms DESC
+         LIMIT 12`
+      : "LIMIT 1";
+  return `SELECT DISTINCT
+           t.id, t.rollout_path, t.cwd, t.title, t.preview, t.recency_at_ms,
+           t.reasoning_effort, t.model, ${spawnStatus}
+         FROM threads t
+         WHERE 1 = 1
+           ${recencyFilter}
+           ${visibility}
+         ${orderLimit}`;
+}
+
 function expandHome(path: string): string {
   return path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
 }
@@ -82,26 +199,48 @@ export function resolveCodexHome(): string {
   return resolve(expandHome(configured || join(homedir(), ".codex")));
 }
 
+const STATE_SQLITE_NAME = /^state_(\d+)\.sqlite$/;
+const DEFAULT_STATE_SQLITE = "state_5.sqlite";
+
+function resolveSqliteInDirectory(directory: string): string {
+  const preferred = join(directory, DEFAULT_STATE_SQLITE);
+  if (existsSync(preferred)) return preferred;
+  try {
+    let highest: { name: string; generation: number } | undefined;
+    for (const name of readdirSync(directory)) {
+      const match = STATE_SQLITE_NAME.exec(name);
+      if (!match) continue;
+      const generation = Number(match[1]);
+      if (!highest || generation > highest.generation) {
+        highest = { name, generation };
+      }
+    }
+    if (highest) return join(directory, highest.name);
+  } catch {
+    // An unreadable directory still resolves to the default filename.
+  }
+  return preferred;
+}
+
 export function resolveStateDatabase(codexHome = resolveCodexHome()): string {
   const explicit = process.env["CODEX_SQLITE_HOME"];
   if (explicit) {
     const expanded = resolve(expandHome(explicit));
     return expanded.endsWith(".sqlite")
       ? expanded
-      : join(expanded, "state_5.sqlite");
+      : resolveSqliteInDirectory(expanded);
   }
 
   try {
     const config = readFileSync(join(codexHome, "config.toml"), "utf8");
     const match = config.match(/^\s*sqlite_home\s*=\s*["']([^"']+)["']/m);
     if (match?.[1]) {
-      const configuredHome = resolve(expandHome(match[1]));
-      return join(configuredHome, "state_5.sqlite");
+      return resolveSqliteInDirectory(resolve(expandHome(match[1])));
     }
   } catch {
     // The default location remains authoritative when no readable config exists.
   }
-  return join(codexHome, "state_5.sqlite");
+  return resolveSqliteInDirectory(codexHome);
 }
 
 export function readFileTail(path: string, maxBytes = 512 * 1024): string {
@@ -203,11 +342,81 @@ function sameFile(
   );
 }
 
+interface StoreStatement {
+  all: (...params: SQLInputValue[]) => unknown;
+  get: (...params: SQLInputValue[]) => unknown;
+}
+
+interface StoreDatabase {
+  prepare(sql: string): StoreStatement;
+  exec(sql: string): void;
+  close(): void;
+}
+
+const UNAVAILABLE_STORE_DATABASE: StoreDatabase = {
+  prepare() {
+    return { all: () => [], get: () => undefined };
+  },
+  exec() {},
+  close() {},
+};
+
+const EMPTY_THREAD_SCHEMA: ThreadSchema = {
+  columns: new Set(),
+  spawnColumns: new Set(),
+};
+
+function guardedStoreDatabase(
+  database: DatabaseSync,
+  onFailure: (error: unknown) => void,
+): StoreDatabase {
+  const statement = (sql: string): StoreStatement => {
+    try {
+      const prepared = database.prepare(sql);
+      return {
+        all: (...params: SQLInputValue[]) => {
+          try {
+            return prepared.all(...params);
+          } catch (error) {
+            onFailure(error);
+            return [];
+          }
+        },
+        get: (...params: SQLInputValue[]) => {
+          try {
+            return prepared.get(...params);
+          } catch (error) {
+            onFailure(error);
+            return undefined;
+          }
+        },
+      };
+    } catch (error) {
+      onFailure(error);
+      return { all: () => [], get: () => undefined };
+    }
+  };
+  return {
+    prepare: statement,
+    exec(sql: string) {
+      try {
+        database.exec(sql);
+      } catch (error) {
+        onFailure(error);
+      }
+    },
+    close() {
+      database.close();
+    },
+  };
+}
+
 export class CodexStore {
   readonly codexHome: string;
   readonly databasePath: string;
   readonly #acknowledged = new Map<string, number>();
-  #database: DatabaseSync | undefined;
+  #database: StoreDatabase | undefined;
+  #databaseUnavailableReason: AvailabilityReason | undefined;
   #cache: { at: number; snapshots: AgentSnapshot[] } | undefined;
   #usageCache:
     | { at: number; snapshot?: UsageSnapshot; reason?: AvailabilityReason }
@@ -254,6 +463,7 @@ export class CodexStore {
   #recentRolloutPaths = new Set<string>();
   #focusedRolloutPath: string | undefined;
   #modelCache: { identity: FileIdentity; parsed: unknown } | undefined;
+  #threadSchema: ThreadSchema | undefined;
 
   constructor(
     options: {
@@ -288,6 +498,19 @@ export class CodexStore {
   close(): void {
     this.#database?.close();
     this.#database = undefined;
+    this.#databaseUnavailableReason = undefined;
+    this.#threadSchema = undefined;
+  }
+
+  /**
+   * Cheap local SQLite readability. Failures are `unsupported-schema` so
+   * Health and doctor can render the existing UNSUPPORTED label.
+   */
+  storeAvailability(): Availability<string> {
+    this.#probeDatabase();
+    return this.#databaseUnavailableReason
+      ? unavailable(this.#databaseUnavailableReason)
+      : ready("readable");
   }
 
   acknowledge(threadId: string, at = Date.now()): void {
@@ -380,18 +603,7 @@ export class CodexStore {
     const database = this.#open();
     const cutoff = now - maxAgeMs;
     const rows = database
-      .prepare(
-        `SELECT
-           t.id, t.rollout_path, t.cwd, t.title, t.preview, t.recency_at_ms,
-           t.reasoning_effort, t.model, e.status AS spawn_status
-         FROM threads t
-         LEFT JOIN thread_spawn_edges e ON e.child_thread_id = t.id
-         WHERE t.archived = 0
-           AND t.preview <> ''
-           AND t.recency_at_ms >= ?
-         ORDER BY t.recency_at_ms DESC
-         LIMIT 12`,
-      )
+      .prepare(threadSelectSql(this.#schema(), "recent"))
       .all(cutoff) as unknown as ThreadRow[];
 
     const persistedSnapshots = rows.map((row) =>
@@ -427,15 +639,7 @@ export class CodexStore {
       return this.#focusedProjectionCache.snapshot;
     }
     const row = this.#open()
-      .prepare(
-        `SELECT
-           t.id, t.rollout_path, t.cwd, t.title, t.preview, t.recency_at_ms,
-           t.reasoning_effort, t.model, e.status AS spawn_status
-         FROM threads t
-         LEFT JOIN thread_spawn_edges e ON e.child_thread_id = t.id
-         WHERE t.archived = 0 AND t.id = ?
-         LIMIT 1`,
-      )
+      .prepare(threadSelectSql(this.#schema(), "focused"))
       .get(activeId) as unknown as ThreadRow | undefined;
     const persisted = row ? this.#projectThreadRow(row, now) : undefined;
     const snapshot = persisted
@@ -838,15 +1042,65 @@ export class CodexStore {
         );
   }
 
-  #open(): DatabaseSync {
+  #schema(): ThreadSchema {
+    this.#open();
+    return this.#threadSchema ?? EMPTY_THREAD_SCHEMA;
+  }
+
+  #markDatabaseUnavailable(): void {
+    this.#databaseUnavailableReason = "unsupported-schema";
+    this.#threadSchema = undefined;
+    const database = this.#database;
+    this.#database = undefined;
+    try {
+      database?.close();
+    } catch {
+      // Closing a failed handle must not hide the original unavailability.
+    }
+  }
+
+  #probeDatabase(): void {
+    const database = this.#open();
+    if (this.#databaseUnavailableReason) return;
+    database.prepare(threadSelectSql(this.#schema(), "recent")).all(0);
+  }
+
+  #open(): StoreDatabase {
     if (this.#database) return this.#database;
-    const database = new DatabaseSync(this.databasePath, {
-      readOnly: true,
-      timeout: 1000,
-    });
-    database.exec("PRAGMA query_only = ON");
-    this.#database = database;
-    return database;
+    if (!existsSync(this.databasePath)) {
+      this.#markDatabaseUnavailable();
+      return UNAVAILABLE_STORE_DATABASE;
+    }
+    try {
+      const database = new DatabaseSync(this.databasePath, {
+        readOnly: true,
+        timeout: 1000,
+      });
+      try {
+        database.exec("PRAGMA query_only = ON");
+        const guarded = guardedStoreDatabase(database, () => {
+          this.#markDatabaseUnavailable();
+        });
+        this.#database = guarded;
+        this.#databaseUnavailableReason = undefined;
+        const schema = inspectThreadSchema(guarded);
+        if (this.#databaseUnavailableReason) {
+          return UNAVAILABLE_STORE_DATABASE;
+        }
+        this.#threadSchema = schema;
+        return guarded;
+      } catch (error) {
+        try {
+          database.close();
+        } catch {
+          // Prefer the original open/exec failure.
+        }
+        throw error;
+      }
+    } catch {
+      this.#markDatabaseUnavailable();
+      return UNAVAILABLE_STORE_DATABASE;
+    }
   }
 }
 

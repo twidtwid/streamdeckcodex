@@ -16,6 +16,7 @@ import {
   type ModelDialState,
 } from "../lib/model.js";
 import { renderFeedback } from "../lib/render-cache.js";
+import { showActionAlert } from "../lib/streamdeck-alert.js";
 import { dialFailureFeedback } from "../lib/visuals.js";
 
 type ModelSettings = {
@@ -115,7 +116,7 @@ export class ModelAction extends SingletonAction<ModelSettings> {
       streamDeck.logger.warn(
         `Ignored unavailable model ${current.selected || "(none)"}`,
       );
-      if (actionInstance.isDial()) await actionInstance.showAlert();
+      await showActionAlert(actionInstance);
       return;
     }
 
@@ -159,7 +160,7 @@ export class ModelAction extends SingletonAction<ModelSettings> {
           dialFailureFeedback(pickerFailureLabel(error)),
         );
       }
-      if (actionInstance.isDial()) await actionInstance.showAlert();
+      await showActionAlert(actionInstance);
     }
   }
 
