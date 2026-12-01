@@ -6,8 +6,9 @@ All notable changes to this project are documented here.
 
 - Add three Google Antigravity keys that read its local language server (no
   screen reading): Antigravity Left (each model group's weekly and five-hour
-  quota), Antigravity Context, and Antigravity Permissions (cycles the global
-  preset Review, Default, Turbo).
+  quota), Antigravity Context, and Antigravity Permissions (steps the open
+  conversation through the presets its composer offers: Request Review,
+  Default, Auto, Turbo).
 - Give Approval Mode the shared settings panel so a hand-placed key can be
   switched to Claude Code, and draw the Claude permission mode as the key's
   headline instead of a truncated caption.

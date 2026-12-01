@@ -271,7 +271,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Cycle Antigravity's global permission preset: Review, Default, Turbo.",
+      "Tooltip": "Step the open Antigravity conversation through the permission presets its composer offers: Request Review, Default, Auto, Turbo.",
       "UUID": "com.todd.streamdeckcodex.antigravity-permissions"
     },
     {

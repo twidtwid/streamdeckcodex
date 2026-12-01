@@ -3,11 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  AntigravityStore,
   findAntigravityDaemon,
   latestAntigravityConversation,
-  nextAntigravityPreset,
   parseAntigravityContext,
-  parseAntigravityPreset,
   parseAntigravityQuota,
 } from "../src/lib/antigravity.js";
 
@@ -107,17 +106,37 @@ describe("Antigravity local server readings", () => {
     ).toBeUndefined();
   });
 
-  it("cycles only the presets the server keeps distinct", () => {
-    expect(
-      parseAntigravityPreset({ globalPreset: "AGENT_PERMISSION_PRESET_TURBO" }),
-    ).toBe("TURBO");
-    expect(
-      parseAntigravityPreset({
-        globalPreset: "AGENT_PERMISSION_PRESET_VETTED",
-      }),
-    ).toBeUndefined();
-    expect(nextAntigravityPreset("REQUEST_REVIEW")).toBe("DEFAULT");
-    expect(nextAntigravityPreset("DEFAULT")).toBe("TURBO");
-    expect(nextAntigravityPreset("TURBO")).toBe("REQUEST_REVIEW");
+  it("takes the conversation preset from the composer, never the server", async () => {
+    const requests: string[] = [];
+    const store = new AntigravityStore(
+      () => undefined,
+      async (request) => {
+        requests.push(request);
+        return {
+          ok: true,
+          action: "antigravity-permission",
+          message: "",
+          model: request === "cycle" ? "Turbo" : "Auto",
+        } as never;
+      },
+    );
+    await store.refreshPreset(10_000);
+    expect(store.preset).toBe("Auto");
+    await store.refreshPreset(10_001);
+    expect(requests).toEqual(["read"]);
+    expect(await store.cyclePreset()).toBe("Turbo");
+    expect(store.preset).toBe("Turbo");
+  });
+
+  it("shows no preset when the composer cannot be read", async () => {
+    const store = new AntigravityStore(
+      () => undefined,
+      async () => {
+        throw new Error("Antigravity is not running.");
+      },
+    );
+    await store.refreshPreset(10_000);
+    expect(store.preset).toBeUndefined();
+    await expect(store.cyclePreset()).rejects.toThrow("not running");
   });
 });

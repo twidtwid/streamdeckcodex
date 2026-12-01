@@ -5,10 +5,7 @@ import streamDeck, {
   SingletonAction,
   type WillAppearEvent,
 } from "@elgato/streamdeck";
-import {
-  ANTIGRAVITY_PRESET_LABEL,
-  antigravityStore,
-} from "../lib/antigravity.js";
+import { antigravityStore } from "../lib/antigravity.js";
 import { renderKey } from "../lib/render-cache.js";
 import {
   contextKeySvg,
@@ -86,9 +83,15 @@ export class AntigravityContextAction extends AntigravityKey {
   }
 }
 
-/** Press to cycle the global permission preset: Review, Default, Turbo. */
+/** Press to step the open conversation through the presets its composer offers. */
 @action({ UUID: "com.todd.streamdeckcodex.antigravity-permissions" })
 export class AntigravityPermissionsAction extends AntigravityKey {
+  override async refreshAll(): Promise<void> {
+    if ([...this.actions].length === 0) return;
+    await antigravityStore.refreshPreset();
+    await super.refreshAll();
+  }
+
   async onKeyDown(event: KeyDownEvent): Promise<void> {
     try {
       await antigravityStore.cyclePreset();
@@ -104,11 +107,9 @@ export class AntigravityPermissionsAction extends AntigravityKey {
   }
 
   protected svg(): string {
-    const preset = antigravityStore.preset;
     return modeKeySvg(
-      preset
-        ? ANTIGRAVITY_PRESET_LABEL[preset]
-        : (antigravityStore.reason ?? "UNAVAILABLE"),
+      antigravityStore.preset ??
+        (antigravityStore.reason === "NOT OPEN" ? "NOT OPEN" : "NO CHAT"),
       "Antigravity",
       "shield",
     );
