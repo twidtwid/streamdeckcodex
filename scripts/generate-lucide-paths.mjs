@@ -61,6 +61,7 @@ const icons = {
   bolt: "zap",
   enter: "corner-down-left",
   "cloud-upload": "cloud-upload",
+  shield: "shield",
   yolo: "shield-alert",
   yeet: "rocket",
   voice: "mic",

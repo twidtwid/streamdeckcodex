@@ -2,6 +2,90 @@
 
 All notable changes to this project are documented here.
 
+## 0.3.0-beta.3 — 2026-11-14
+
+- Add three Google Antigravity keys that read its local language server (no
+  screen reading): Antigravity Left (each model group's weekly and five-hour
+  quota), Antigravity Context, and Antigravity Permissions (cycles the global
+  preset Review, Default, Turbo).
+- Give Approval Mode the shared settings panel so a hand-placed key can be
+  switched to Claude Code, and draw the Claude permission mode as the key's
+  headline instead of a truncated caption.
+
+- Build five new opt-in Codex + Claude Master profiles with on-key page navigation
+  for every device, including Mini. Preserve the five Codex profile archives and
+  all existing hand-built bindings; remove unavailable Claude approvals and
+  session navigation from shared presets.
+- Add verified Claude Local/SSH Send, Compact, Files, Side chat, Settings, Skills,
+  new-session and unsent workflow controls. Guard PTT release against app switches,
+  parent-process loss, and maximum hold time.
+- Persist observed Claude weekly/Fable reset inventories in an account-scoped
+  cache across plugin restart; label saved readings CACHED. Retain old Codex
+  context only for its exact chat, with an explicit CACHED label.
+
+- Audit every published control against actual Codex and Claude Code surfaces on
+  the remote QA Mac; retain a per-control acceptance matrix and explicit gaps.
+- Repair current Codex pane controls, folder sheets, unsaved-chat workflow drafts,
+  composer-owned Send, Compact focus, session navigation and UTC log rollover.
+- Handle the composer-replacing Allow once / Deny approval footer with exact
+  visible ownership checks, preserving wrong-target protections.
+- Handle Claude model-switch confirmations, Bypass dialog animation and collapsed
+  Context cards; preserve named dial scales and saved Action-dial selections.
+- Remove redundant native parsing and enable production compiler optimization
+  to avoid successful app actions being reported as SDK timeouts.
+
+- Restore press toggles on fixed Codex Left/Context keys, and refresh Claude
+  Left/Context without unsupported/background alerts. Existing profile IDs and
+  settings remain valid. Add live key-down/key-up coverage in both apps.
+
+- Update to Stream Deck SDK 3.0.4, CLI 1.10.4, and current build/test dependencies;
+  adapt typed settings and key/dial guards for SDK 3's expanded action types.
+- Match Codex model versions exactly when the picker offers several Sol/Terra/Luna
+  generations; ignore chat-title menus that happen to contain a model name.
+- Recognize repeated accessibility labels for Codex Plan and Dictate controls,
+  and the recording strip that replaces the editor during push-to-talk.
+- Bind current Codex/ChatGPT host activity to the running process and one uniquely
+  focused chat window; reject ambiguous multi-window/split views. Retain the older
+  renderer-specific targeting path for earlier desktops.
+- Support Claude's combined model/effort picker, nested named effort choices,
+  usage-multiplier labels, and Fast labels on current models. Preserve the separate
+  Ultracode toggle while changing effort; retain the legacy slider path.
+- Read context from Claude's Session Details card as well as the older Usage ring.
+- Add fixed Codex/Claude Left and Context actions with one heading and provider colors.
+  Label the actual Claude quota period/bucket, mark background readings cached, and
+  discard a cached quota when a verified active session no longer exposes it.
+- Keep Claude model/effort position bars after selection and cancel effort previews
+  when the model changes within the same session.
+- Reuse Claude accessibility activation per process generation and regenerate
+  bundled icon paths and license metadata for the dependency update.
+- Preserve action UUIDs, Codex defaults, and all ten opt-in/bundled device layouts.
+
+## 0.3.0-beta.2 — 2026-09-06
+
+- Name Claude effort previews Low, Medium, High, Extra, Max and Ultracode; recognize
+  and verify Ultracode selection instead of reporting an unavailable effort control.
+- Include Bypass in permission cycling and handle its exact first-use workspace
+  confirmation only after an explicit Bypass selection, with target checks.
+- Restore Bypass from Plan. With no prior mode history, use Claude's marked default,
+  falling back to Manual when no default is exposed.
+- Keep Fast's verified Opus model restriction unchanged.
+
+## 0.3.0-beta.1 — 2026-09-06
+
+- Add per-action Codex / Claude Code / Follow active app bindings and app badges.
+- Accept larger Desktop session metadata with bounded reads and reject locked desktops.
+- Preserve existing Codex actions behind an adapter and isolate Claude targeting.
+- Add verified Claude Local/SSH model, effort slider, permission cycle, Plan,
+  context, weekly usage, sidebar and Changes controls; Local also supports Browser.
+- Add Fast for verified Opus 5 menus, including the filled active lightning bolt.
+- Exclude Bypass from cycling because it opens an additional app confirmation.
+- Reject Chat/Cowork, ambiguous composers, changed targets and background actions.
+- Keep Cloud, approvals, new/send/stop, compact, workflows, navigation and PTT
+  unsupported in this preview. Physical Mini/Plus acceptance is pending.
+- Add five opt-in shared profiles alongside the five unchanged Codex profiles.
+- Stop automatically activating bundled profiles over a hand-built profile.
+- Record upstream source/license research and environment-specific acceptance gates.
+
 ## 0.2.5 — 2026-10-08
 
 ### Fixed

@@ -105,7 +105,7 @@ export function supportedModelOptions(parsed: unknown): ModelOption[] {
         slug: model.slug,
         label: family.toUpperCase(),
         displayName,
-        pickerLabel: family[0]!.toUpperCase() + family.slice(1),
+        pickerLabel: `${model.slug.slice(4, -(family.length + 1))} ${family[0]!.toUpperCase() + family.slice(1)}`,
         defaultReasoning: supportedReasoning.includes(defaultReasoning)
           ? defaultReasoning
           : supportedReasoning[0]!,

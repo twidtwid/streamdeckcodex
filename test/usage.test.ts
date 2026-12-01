@@ -71,12 +71,51 @@ describe("usage refresh off the tick", () => {
       store.close();
     }
   });
+
+  it("retains the last known weekly value when a later refresh fails", async () => {
+    let now = 100_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const fetcher = vi
+      .fn<() => Promise<UsageSnapshot>>()
+      .mockResolvedValueOnce({ usedPercent: 20, observedAt: 1 })
+      .mockRejectedValueOnce(new Error("Codex app server timed out"));
+    const store = storeWith(fetcher);
+    try {
+      await expect(store.usageSnapshot()).resolves.toMatchObject({
+        usedPercent: 20,
+      });
+      now += 30_001;
+      await expect(store.usageSnapshot()).resolves.toMatchObject({
+        usedPercent: 20,
+      });
+      expect(store.usageSnapshotCached()).toMatchObject({ usedPercent: 20 });
+      expect(store.usageAvailabilityCached()).toMatchObject({
+        state: "unavailable",
+        reason: "timeout",
+      });
+    } finally {
+      clock.mockRestore();
+      store.close();
+    }
+  });
 });
 
 describe("live Codex usage", () => {
   it("toggles between weekly capacity and banked resets", () => {
     expect(toggleUsageView("weekly")).toBe("resets");
     expect(toggleUsageView("resets")).toBe("weekly");
+  });
+
+  it("supports concise provider labels on dedicated weekly keys", () => {
+    const svg = usageKeySvg({ usedPercent: 32, observedAt: 1 }, "weekly", 1, {
+      heading: "CLAUDE LEFT",
+      footer: "FABLE",
+      accent: "#E7A589",
+    });
+    expect(svg).toContain("CLAUDE LEFT");
+    expect(svg).toContain(">68%</text>");
+    expect(svg).toContain(">FABLE</text>");
+    expect(svg).toContain('<rect width="144" height="6" fill="#E7A589"/>');
   });
 
   it("selects the longest account window and authoritative reset count", () => {

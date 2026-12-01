@@ -28,6 +28,7 @@ const result = spawnSync(
   "/usr/bin/xcrun",
   [
     "swiftc",
+    "-O",
     ...nativeSources,
     "-framework",
     "AppKit",

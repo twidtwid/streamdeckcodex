@@ -11,6 +11,7 @@ const integrationTests = [
   "test/keypad-profiles.test.ts",
   "test/model-dial.acceptance.test.ts",
   "test/native-*.test.ts",
+  "test/codex-draft.fixture.test.ts",
   "test/physical-input.acceptance.test.ts",
   "test/plan-mode.acceptance.test.ts",
   "test/profile-installer.test.ts",

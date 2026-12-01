@@ -4,6 +4,7 @@ import Darwin
 import Foundation
 
 struct ControlResult: Codable {
+    var providerState: ProviderState? = nil
     let ok: Bool
     let action: String
     let requested: String?
@@ -43,10 +44,10 @@ struct AXSnapshot {
     let query: NeutralAXQuery
 }
 
-// Current Codex builds place the visible composer at AX depth 27. Keep one
+// Current OpenAI desktop builds wrap picker/permission labels beyond depth 32. Keep one
 // bounded window traversal policy so preflight, postflight, approval reads,
 // and diagnostics cannot silently diverge as the Electron tree gains wrappers.
-let maximumCodexWindowTraversalDepth = 32
+let maximumCodexWindowTraversalDepth = 40
 
 func shouldInitializeCodexAccessibility(action: String) -> Bool {
     Set([
@@ -199,7 +200,8 @@ struct WorkflowProofState: Codable {
 struct DispatchFixtureState: Codable {
     let markerBefore: Int?
     let markerAfter: Int?
-    let sameComposer: Bool?
+    let uniqueComposerInCapturedWindow: Bool?
+    let newMessageObserved: Bool?
     let draftIsEmpty: Bool?
     let messagesBefore: Int?
     let messagesAfter: Int?
@@ -244,6 +246,7 @@ struct NeutralTargetState {
     let focusedWindowIds: [String]
     let capturedWindowId: String
     let composerCount: Int
+    var pendingApprovalCard: Bool = false
 }
 
 enum ControlError: LocalizedError {
@@ -282,7 +285,7 @@ func validatedModelSelection(_ payload: String) -> PickerSelectionRequest? {
     guard
         let request = decodeNativePayload(payload, as: PickerSelectionRequest.self),
         request.value.count <= 64,
-        request.label.count <= 16,
+        request.label.count <= 64,
         request.value.lowercased().hasPrefix("gpt-"),
         request.value.unicodeScalars.allSatisfy({ scalar in
             CharacterSet.alphanumerics.contains(scalar)
@@ -293,10 +296,14 @@ func validatedModelSelection(_ payload: String) -> PickerSelectionRequest? {
     let family = ["luna", "terra", "sol", "astra"].first(where: {
         lower.hasSuffix("-\($0)")
     })
-    guard let family, normalized(request.label) == normalized(family) else {
-        return nil
-    }
-    return request
+    guard let family else { return nil }
+    let exactLabel = String(lower.dropFirst(4).dropLast(family.count + 1)) + " " + family.capitalized
+    guard normalized(request.label) == normalized(family)
+            || codexModelIdentity(request.label) == codexModelIdentity(exactLabel),
+          codexModelIdentity(exactLabel) != nil else { return nil }
+    // Old action settings may still send a family label. The value already
+    // names an exact catalog model, so use its version for menu selection.
+    return PickerSelectionRequest(value: request.value, label: exactLabel)
 }
 
 func validatedEffortSelection(_ payload: String) -> PickerSelectionRequest? {

@@ -178,3 +178,60 @@ describe("push-to-talk dictation lease", () => {
     }
   });
 });
+
+describe("Claude push-to-talk guard", () => {
+  it.each(["parent-close", "max-hold"])(
+    "stops the captured Claude session after %s",
+    async (reason) => {
+      const { directory, log } = fixture();
+      const runner = join(directory, "claude-runner.mjs");
+      const target = {
+        provider: "claude",
+        windowId: "123:456",
+        sessionId: "local_11111111-2222-4333-a444-555555555555",
+        environment: "ssh",
+      };
+      writeFileSync(
+        runner,
+        `#!${process.execPath}\nimport { appendFileSync } from "node:fs";\nconst request = JSON.parse(Buffer.from(process.argv[3], "base64").toString());\nappendFileSync(process.env.STREAMDECK_PTT_TEST_LOG, JSON.stringify(request) + "\\n");\nconsole.log(JSON.stringify({ok:true,providerState:{target:request.target,recording:request.operation === "dictate"}}));\n`,
+      );
+      chmodSync(runner, 0o700);
+      const child = spawn(process.execPath, [guardScript], {
+        stdio: ["pipe", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          STREAMDECK_PTT_TARGET_RUNNER: runner,
+          STREAMDECK_PTT_CLAUDE_TARGET: JSON.stringify(target),
+          STREAMDECK_PTT_TEST_LOG: log,
+          STREAMDECK_PTT_MAX_HOLD_MS: reason === "max-hold" ? "100" : "2000",
+        },
+      });
+      let output = "",
+        error = "";
+      child.stdout.on("data", (chunk) => {
+        output += chunk;
+        if (reason === "parent-close" && output.includes("CLAUDE_READY"))
+          child.stdin.end();
+      });
+      child.stderr.on("data", (chunk) => {
+        error += chunk;
+      });
+      const code = await new Promise((resolve, reject) => {
+        child.once("exit", resolve);
+        child.once("error", reject);
+      });
+      expect(code, error).toBe(0);
+      expect(output).toContain("CLAUDE_READY");
+      expect(output).toContain('"recording":false');
+      expect(
+        readFileSync(log, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line)),
+      ).toEqual([
+        { target, operation: "dictate" },
+        { target, operation: "dictation-stop" },
+      ]);
+    },
+  );
+});

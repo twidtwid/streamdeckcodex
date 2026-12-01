@@ -7,6 +7,8 @@ const native = resolve(
 );
 
 type FixtureAction =
+  | "--picker-dismissal-fixture"
+  | "--approval-card-fixture"
   | "--composer-draft-fixture"
   | "--composer-witness-argument-fixture"
   | "--selector-fixture"
@@ -18,7 +20,8 @@ type FixtureAction =
   | "--ultra-confirmation-fixture"
   | "--power-fixture"
   | "--approval-cycle-fixture"
-  | "--workspace-shortcut-fixture";
+  | "--workspace-shortcut-fixture"
+  | "--workspace-observation-fixture";
 
 function run(action: FixtureAction, scenario: string) {
   const result = spawnSync(native, [action, scenario], { encoding: "utf8" });
@@ -50,6 +53,15 @@ describe("native single-pass AX selectors", () => {
     "permission-hidden-ancestor",
     "permission-offwindow",
     "mode-inside",
+    "mode-repeated-attributes",
+    "dictation-repeated-attributes",
+    "dictation-duplicate-controls",
+    "recording-no-editor",
+    "recording-no-cancel",
+    "recording-duplicate",
+    "recording-hidden",
+    "recording-off-owner",
+    "recording-unrelated-owner",
     "mode-outside",
     "mode-hidden-ancestor",
     "mode-offwindow",
@@ -77,6 +89,7 @@ describe("native single-pass AX selectors", () => {
 
   it.each([
     "add-project",
+    "add-project-current",
     "add-project-sidebar",
     "add-project-unrelated",
     "add-project-sibling-unequal",
@@ -200,6 +213,9 @@ describe("native picker ladder and approval cycle", () => {
   it("reads the picker title and maps effort to Power segments", () => {
     for (const scenario of [
       "title-medium",
+      "picker-chat-title",
+      "picker-duplicate",
+      "picker-hidden",
       "title-extra-high",
       "title-light",
       "title-unreadable",
@@ -225,3 +241,47 @@ describe("native picker ladder and approval cycle", () => {
     }
   });
 });
+
+describe("current desktop workspace observations", () => {
+  it.each([
+    "review-selected",
+    "review-tiny-tab-list",
+    "review-tiny-tab-list-hidden",
+    "review-tiny-tab-list-offwindow",
+    "browser-tiny-tab-list",
+    "review-hidden",
+    "review-transcript",
+    "review-unselected",
+    "browser-selected",
+    "browser-no-address",
+    "browser-unselected",
+    "side-selected",
+    "side-transcript",
+    "sidebar-repeated-attributes",
+    "sidebar-duplicate",
+  ])("checks actual controls: %s", (scenario) => {
+    expect(run("--workspace-observation-fixture", scenario).status).toBe(0);
+  });
+});
+
+describe("current composer-replacing approval card", () => {
+  it.each([
+    "current-card",
+    "hidden",
+    "offwindow",
+    "disabled",
+    "split-owner",
+    "missing-options",
+    "duplicate",
+    "composer-present",
+  ])("checks %s", (scenario) => {
+    expect(run("--approval-card-fixture", scenario).status).toBe(0);
+  });
+});
+
+it.each(["delayed", "closed", "stuck"])(
+  "verifies picker dismissal: %s",
+  (scenario) => {
+    expect(run("--picker-dismissal-fixture", scenario).status).toBe(0);
+  },
+);

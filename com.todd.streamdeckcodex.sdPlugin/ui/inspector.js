@@ -44,6 +44,7 @@
     ["side-chat", "Open Side chat"],
   ];
 
+  const codexOnlyCommands = new Set(["accept", "reject"]);
   const workflowOptions = [
     ["pr-review", "PR review"],
     ["debug", "Debug"],
@@ -60,6 +61,11 @@
 
   function select(name, label, values, fallback) {
     const current = settings[name] || fallback;
+    if (name === "commandId" && !values.some(([value]) => value === current))
+      values = [
+        [current, "Unavailable in Claude — choose a command"],
+        ...values,
+      ];
     return `<label>${label}<select data-setting="${name}">${values
       .map(
         ([value, title]) =>
@@ -86,25 +92,54 @@
     if (actionId.endsWith(".agent-status")) {
       html =
         number("slot", "Agent slot", 1, 1, 8) +
-        `<p class="muted note">Slots follow Codex chat recency; the bundled pages place slots 1 to 6. Press a key to open and acknowledge that chat.</p>`;
+        `<p class="muted note">Slots follow the selected app’s chat recency; the bundled pages place slots 1 to 6. Press a key to open and acknowledge that chat.</p>`;
     } else if (actionId.endsWith(".command")) {
       html =
         controller === "Encoder"
-          ? `<p class="muted note">Rotate between FAST, Plan, Compact, Review, Browser, Files, and Side chat. The dial list is fixed so every position remains predictable.</p>`
-          : select("commandId", "Command", commandOptions, "new-chat") +
+          ? `<p class="muted note">Rotate between FAST, Plan, Compact, Review, Browser, Files, and Side chat. Claude skips commands not available in its current Code view.</p>`
+          : select(
+              "commandId",
+              "Command",
+              settings.provider === "claude" || settings.provider === "auto"
+                ? commandOptions.filter(([id]) => !codexOnlyCommands.has(id))
+                : commandOptions,
+              "new-chat",
+            ) +
             `<p class="muted note">Commands apply only to the visible active task and fail closed if focus changes.</p>`;
     } else if (actionId.endsWith(".workflow")) {
       html =
         select("workflowId", "Workflow", workflowOptions, "pr-review") +
-        text("path", "Workspace path", "Latest Codex workspace when empty");
+        (settings.provider === "claude"
+          ? `<p class="muted note">Starts an unsent draft in the current folder or Cloud repository. Existing draft text is preserved.</p>`
+          : text(
+              "path",
+              "Workspace path (Codex only)",
+              "Focused workspace when empty",
+            ));
     } else if (actionId.endsWith(".reasoning")) {
-      html = `<p class="muted note">The dial reads the model's supported levels from Codex and applies changes to the active chat.</p>`;
+      html = `<p class="muted note">The dial reads the model's supported levels from the selected app and applies changes to the active chat. Current Claude menus offer Low through Max; the separate Ultracode toggle is preserved.</p>`;
+    } else if (actionId.endsWith(".usage")) {
+      html = `<p class="muted note">Codex shows weekly capacity. Claude shows the quota period and bucket exposed by its Code view. A missing quota is not treated as zero or unlimited.</p>`;
+    } else if (actionId.endsWith(".context")) {
+      html = `<p class="muted note">Claude reads the Context card in Session Details (or the older Usage control). Keep Session Details visible to refresh its reading.</p>`;
     } else if (actionId.endsWith(".agent-navigator")) {
       html = `<p class="muted note">Rotate to browse recent chats and press to open the selected one. With no recent chats, press starts a new chat. Touch-strip taps and holds are intentionally inert.</p>`;
     } else {
       html = `<p class="muted note">No settings are required for this action.</p>`;
     }
-    app.innerHTML = html;
+    app.innerHTML =
+      select(
+        "provider",
+        "Application",
+        [
+          ["codex", "Codex"],
+          ["claude", "Claude Code"],
+          ["auto", "Follow active app"],
+        ],
+        "codex",
+      ) +
+      `<p class="muted note">Existing keys stay on Codex. Claude supports the Code tab only; unavailable controls show their status. Shared profiles follow the foreground app.</p>` +
+      html;
     app.querySelectorAll("[data-setting]").forEach((element) => {
       element.addEventListener("change", save);
       if (element.tagName === "TEXTAREA" || element.type === "text") {
@@ -122,5 +157,6 @@
     socket.send(
       JSON.stringify({ event: "setSettings", context, payload: settings }),
     );
+    if (element.dataset.setting === "provider") render();
   }
 })();

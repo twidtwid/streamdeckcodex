@@ -128,15 +128,35 @@ export async function createStreamDeckActionHarness({
 
   let socket;
   const outbound = [];
+  const actionState = new Map();
   server.on("connection", (connected) => {
     socket = connected;
     connected.on("message", (data) => {
       const message = JSON.parse(data.toString());
       outbound.push(message);
+      if (message.event === "setSettings") {
+        const state = actionState.get(message.context);
+        if (state) state.payload.settings = message.payload;
+      }
+      if (message.event === "getSettings") {
+        const state = actionState.get(message.context);
+        if (state)
+          connected.send(
+            JSON.stringify({
+              action: state.action,
+              context: message.context,
+              device: state.device,
+              event: "didReceiveSettings",
+              id: message.id,
+              payload: { ...state.payload },
+            }),
+          );
+      }
       if (message.event === "getGlobalSettings") {
         connected.send(
           JSON.stringify({
             event: "didReceiveGlobalSettings",
+            id: message.id,
             payload: {
               settings: { profileActivationVersion: "profile-v1" },
             },
@@ -238,6 +258,17 @@ export async function createStreamDeckActionHarness({
     outbound,
     output: () => output,
     send(message) {
+      if (["willAppear", "didReceiveSettings"].includes(message.event)) {
+        actionState.set(message.context, structuredClone(message));
+      } else if (message.payload && actionState.has(message.context)) {
+        message = {
+          ...message,
+          payload: {
+            ...message.payload,
+            settings: actionState.get(message.context).payload.settings,
+          },
+        };
+      }
       socket.send(JSON.stringify(message));
     },
     waitFor,

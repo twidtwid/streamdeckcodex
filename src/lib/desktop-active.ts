@@ -22,6 +22,131 @@ export interface DesktopActivityWitness {
 }
 
 const desktopLogCursors = new Map<string, DesktopLogCursor>();
+const hostActivityCache = new Map<
+  string,
+  { size: number; modifiedAt: number; state: HostViewActivity | undefined }
+>();
+
+interface HostViewActivity {
+  launchedAt: number;
+  threadId?: string;
+}
+
+export function parseDesktopRoute(text: string): {
+  observed: boolean;
+  threadId?: string;
+} {
+  const owners = new Set<string>();
+  let observed = false,
+    malformed = false;
+  let threadId: string | undefined;
+  for (const line of text.split("\n")) {
+    if (
+      !line.includes(
+        "[electron-message-handler] IAB_LIFECYCLE received browser sidebar owner sync ",
+      )
+    )
+      continue;
+    observed = true;
+    threadId = undefined;
+    const fields = new Map<string, string>();
+    for (const field of line.split(" ")) {
+      const split = field.indexOf("=");
+      if (split < 0) continue;
+      const key = field.slice(0, split);
+      if (fields.has(key)) malformed = true;
+      fields.set(key, field.slice(split + 1));
+    }
+    const window = fields.get("windowId"),
+      renderer = fields.get("originWebContentsId");
+    if (
+      !window ||
+      !renderer ||
+      !/^[1-9][0-9]*$/.test(window) ||
+      !/^[1-9][0-9]*$/.test(renderer)
+    ) {
+      malformed = true;
+      continue;
+    }
+    owners.add(`${window}:${renderer}`);
+    const id = fields
+      .get("ownerRoutePath")
+      ?.match(new RegExp(`^/local/(${CODEX_THREAD_ID})$`, "i"))?.[1]
+      ?.toLowerCase();
+    const conversation = fields.get("conversationId");
+    if (
+      id &&
+      (conversation?.toLowerCase() === id ||
+        new RegExp(`^client-new-thread:${CODEX_THREAD_ID}$`, "i").test(
+          conversation ?? "",
+        ))
+    )
+      threadId = id;
+  }
+  return {
+    observed,
+    ...(!malformed && owners.size === 1 && threadId ? { threadId } : {}),
+  };
+}
+
+/** Discovery only. Native code separately proves the live process, one content
+ * window, one composer, complete log provenance and unchanged view history. */
+export function parseHostViewActivity(
+  text: string,
+): HostViewActivity | undefined {
+  const lines = text.split("\n");
+  const startup = lines
+    .slice(0, 40)
+    .find((line) => line.includes(" info Launching app "));
+  if (!startup || !text.endsWith("\n")) return undefined;
+  const launchedAt = Date.parse(startup.split(" ")[0]!);
+  if (!Number.isFinite(launchedAt)) return undefined;
+  const active = new Set<string>();
+  let observed = false;
+  for (const line of lines) {
+    if (
+      !line.includes(
+        "[host-app-server-manager] thread_stream_view_activity_changed ",
+      ) ||
+      line.includes("rendererWindow")
+    )
+      continue;
+    observed = true;
+    const id = line
+      .match(
+        new RegExp(`(?:^| )conversationId=(${CODEX_THREAD_ID})(?: |$)`, "i"),
+      )?.[1]
+      ?.toLowerCase();
+    const state = line.match(/(?:^| )active=(true|false)(?: |$)/)?.[1];
+    if (!id || !state) return { launchedAt };
+    if (state === "true") active.add(id);
+    else active.delete(id);
+  }
+  const route = parseDesktopRoute(text);
+  if (route.observed)
+    return {
+      launchedAt,
+      ...(route.threadId ? { threadId: route.threadId } : {}),
+    };
+  if (!observed) return undefined;
+  const threadId = active.size === 1 ? [...active][0] : undefined;
+  return { launchedAt, ...(threadId ? { threadId } : {}) };
+}
+
+function hostActivityInLog(
+  path: string,
+  modifiedAt: number,
+): HostViewActivity | undefined {
+  if (!/-\d+-t0-i1-\d{6}-0\.log$/.test(path)) return undefined;
+  const size = statSync(path).size;
+  if (size > 16 * 1024 * 1024) return undefined;
+  const cached = hostActivityCache.get(path);
+  if (cached?.size === size && cached.modifiedAt === modifiedAt)
+    return cached.state;
+  const state = parseHostViewActivity(readLogRange(path, 0, size));
+  hostActivityCache.set(path, { size, modifiedAt, state });
+  return state;
+}
 
 export function parseActiveDesktopThreadId(
   desktopLogTail: string,
@@ -180,6 +305,42 @@ export function activeDesktopThreadId(
     }
   });
   candidates.sort((left, right) => right.modifiedAt - left.modifiedAt);
+  // A daily rollover keeps the process ID but creates a new log fragment.
+  // Reduce the complete startup + continuation history, never the newest file alone.
+  const groups = new Map<string, typeof candidates>();
+  for (const candidate of candidates) {
+    const key = candidate.path.match(
+      /(codex-desktop-.+-[0-9]+-t0-i1)-[0-9]{6}-0\.log$/,
+    )?.[1];
+    if (!key) continue;
+    const group = groups.get(key) ?? [];
+    group.push(candidate);
+    groups.set(key, group);
+  }
+  const hostViews = [...groups.values()]
+    .map((group) => {
+      group.sort((a, b) => a.path.localeCompare(b.path));
+      if (group.length === 1)
+        return hostActivityInLog(group[0]!.path, group[0]!.modifiedAt);
+      try {
+        let bytes = 0;
+        let text = "";
+        for (const { path } of group) {
+          const size = statSync(path).size;
+          bytes += size;
+          if (bytes > 16 * 1024 * 1024) return undefined;
+          const chunk = readLogRange(path, 0, size);
+          if (!chunk.endsWith("\n")) return undefined;
+          text += chunk;
+        }
+        return parseHostViewActivity(text);
+      } catch {
+        return undefined;
+      }
+    })
+    .filter((state): state is HostViewActivity => !!state)
+    .sort((a, b) => b.launchedAt - a.launchedAt);
+  if (hostViews.length) return hostViews[0]!.threadId;
   const newest = candidates
     .slice(0, 8)
     .map((candidate) => ({

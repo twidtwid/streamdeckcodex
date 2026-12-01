@@ -1,3 +1,5 @@
+import { writeMasterProfile } from "./lib/master-profile.mjs";
+import { sharedId, sharedProfileName } from "./lib/shared-profile.mjs";
 import {
   cp,
   mkdir,
@@ -7,6 +9,7 @@ import {
   rename,
   rm,
   utimes,
+  writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -41,10 +44,26 @@ const profiles = [
   {
     archiveName: "streamdeckcodex-plus",
     profileDirectory: "2533E930-E936-4286-84E4-70B4A8D75417.sdProfile",
+    slug: "plus",
+    columns: 4,
+    rows: 2,
+    model: "20GBD9901",
+    name: "Stream Deck +",
   },
   ...keypadProfiles.map((profile) => ({
+    ...profile,
     archiveName: profile.archiveName,
     profileDirectory: `${profile.archiveName}.sdProfile`,
+  })),
+];
+const allProfiles = [
+  ...profiles,
+  ...profiles.map((profile) => ({
+    ...profile,
+    sourceArchiveName: profile.archiveName,
+    archiveName: sharedProfileName(profile.archiveName),
+    profileDirectory: `${sharedId("master-v2:" + profile.profileDirectory)}.sdProfile`,
+    shared: true,
   })),
 ];
 const temporary = await mkdtemp(join(tmpdir(), "streamdeckcodex-profile-"));
@@ -77,12 +96,28 @@ async function normalizeArchiveTimes(directory, entries) {
 
 try {
   await mkdir(outputRoot, { recursive: true });
-  for (const profile of profiles) {
-    const source = join(root, "profile-src", profile.archiveName);
+  for (const profile of allProfiles) {
+    const source = join(
+      root,
+      "profile-src",
+      profile.sourceArchiveName ?? profile.archiveName,
+    );
     const profileRoot = join(temporary, profile.profileDirectory);
     const archive = join(temporary, `${profile.archiveName}.streamDeckProfile`);
     const output = join(outputRoot, `${profile.archiveName}.streamDeckProfile`);
-    await cp(source, profileRoot, { recursive: true });
+    if (profile.shared) {
+      await writeMasterProfile(
+        profileRoot,
+        profile,
+        JSON.parse(
+          await readFile(
+            join(root, "profile-src/profile-contract.json"),
+            "utf8",
+          ),
+        ),
+        join(root, "assets/profile-navigation"),
+      );
+    } else await cp(source, profileRoot, { recursive: true });
     const entries = [
       `${profile.profileDirectory}/`,
       ...(await archiveEntries(profileRoot)).map(

@@ -120,16 +120,19 @@ async function pressMode(mode, commandIndex, expectedTitle) {
     event: "dialUp",
     payload,
   });
-  const feedback = await waitFor(() =>
-    outbound
-      .slice(before)
-      .find(
-        (message) =>
-          message.context === context &&
-          message.event === "setFeedback" &&
-          message.payload?.title === expectedTitle &&
-          message.payload?.value?.toLowerCase() === mode,
-      ),
+  const feedback = await waitFor(
+    () =>
+      outbound
+        .slice(before)
+        .find(
+          (message) =>
+            message.context === context &&
+            message.event === "setFeedback" &&
+            message.payload?.title === expectedTitle &&
+            message.payload?.value?.toLowerCase() === mode,
+        ),
+    20_000,
+    `verified ${mode} ${expectedTitle} feedback`,
   );
   return feedback.payload;
 }

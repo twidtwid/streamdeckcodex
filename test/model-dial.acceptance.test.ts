@@ -46,19 +46,19 @@ describe("model dial acceptance", () => {
       expect.objectContaining({
         slug: "gpt-5.6-luna",
         label: "LUNA",
-        pickerLabel: "Luna",
+        pickerLabel: "5.6 Luna",
         supportedReasoning: ["low", "medium"],
       }),
       expect.objectContaining({
         slug: "gpt-5.6-terra",
         label: "TERRA",
-        pickerLabel: "Terra",
+        pickerLabel: "5.6 Terra",
         supportedReasoning: ["low", "medium"],
       }),
       expect.objectContaining({
         slug: "gpt-5.6-sol",
         label: "SOL",
-        pickerLabel: "Sol",
+        pickerLabel: "5.6 Sol",
         supportedReasoning: ["low", "ultra"],
       }),
     ]);
@@ -160,7 +160,7 @@ describe("model dial acceptance", () => {
     ).toMatchObject({
       slug: "gpt-5.7-terra",
       displayName: "GPT-5.7-Terra",
-      pickerLabel: "Terra",
+      pickerLabel: "5.7 Terra",
       defaultReasoning: "minimal",
       supportedReasoning: ["none", "minimal"],
     });

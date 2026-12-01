@@ -107,6 +107,7 @@ export class CommandAction extends SingletonAction<CommandSettings> {
     await event.action.setSettings({
       ...event.payload.settings,
       commandIndex: index,
+      commandId: dialCommandAt(index).id,
     });
     await this.draw(event.action, dialCommandAt(index));
   }

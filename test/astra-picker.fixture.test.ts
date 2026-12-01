@@ -19,6 +19,7 @@ describe("Astra picker", () => {
     "accessibility-chromium-appkit",
     "accessibility-electron",
     "accessibility-enabled",
+    "accessibility-claude-enhanced-only",
     "accessibility-denied",
     "title-astra",
     "readout-astra",
@@ -65,7 +66,7 @@ describe("Astra picker", () => {
     ]);
     expect(options.at(-1)).toMatchObject({
       slug: "gpt-6-astra",
-      pickerLabel: "Astra",
+      pickerLabel: "6 Astra",
       defaultReasoning: "medium",
       supportedReasoning: ["low", "medium", "high", "xhigh", "ultra"],
     });

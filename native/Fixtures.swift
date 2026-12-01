@@ -32,6 +32,7 @@ func selectorFixtureNode(
     parentId: String?,
     role: String,
     text: String,
+    description: String = "",
     frame: CGRect? = nil,
     enabled: Bool = true,
     hidden: Bool = false,
@@ -43,7 +44,7 @@ func selectorFixtureNode(
         parentId: parentId,
         role: role,
         title: text,
-        description: "",
+        description: description,
         value: "",
         help: "",
         elementFrame: frame,
@@ -213,6 +214,30 @@ func selectorFixtureNodes(_ scenario: String) -> [NeutralAXNode] {
                 depth: 1
             ),
         ]
+    case "recording-no-editor", "recording-no-cancel", "recording-duplicate", "recording-hidden", "recording-off-owner", "recording-unrelated-owner":
+        var nodes = [root,
+            selectorFixtureNode("strip", parentId: "root", role: "AXGroup", text: "", frame: CGRect(x: 260, y: 500, width: 480, height: 80), hidden: scenario == "recording-hidden", depth: 1),
+            selectorFixtureNode("stop", parentId: "strip", role: kAXButtonRole as String, text: "Stop dictation", description: "Stop dictation", frame: CGRect(x: 690, y: 540, width: 28, height: 28), depth: 2)]
+        if scenario != "recording-no-cancel" {
+            nodes.append(selectorFixtureNode("cancel", parentId: scenario == "recording-unrelated-owner" ? "root" : "strip", role: kAXButtonRole as String, text: "Cancel dictation", frame: CGRect(x: scenario == "recording-off-owner" ? 20 : 270, y: 540, width: 28, height: 28), depth: 2))
+        }
+        if scenario == "recording-duplicate" {
+            nodes.append(selectorFixtureNode("other-stop", parentId: "strip", role: kAXButtonRole as String, text: "Stop dictation", frame: CGRect(x: 650, y: 540, width: 28, height: 28), depth: 2))
+        }
+        return nodes
+    case "mode-repeated-attributes", "dictation-repeated-attributes", "dictation-duplicate-controls":
+        let label = scenario.hasPrefix("mode") ? "Plan" : "Dictate"
+        var nodes = [root, composer, selectorFixtureNode(
+            "control", parentId: "root", role: kAXButtonRole as String,
+            text: label, description: label,
+            frame: CGRect(x: 480, y: 560, width: 120, height: 28), depth: 1)]
+        if scenario == "dictation-duplicate-controls" {
+            nodes.append(selectorFixtureNode(
+                "other-control", parentId: "root", role: kAXButtonRole as String,
+                text: label, description: label,
+                frame: CGRect(x: 620, y: 560, width: 80, height: 28), depth: 1))
+        }
+        return nodes
     case "mode-inside":
         return [
             root,
@@ -441,14 +466,14 @@ func selectorFixtureNodes(_ scenario: String) -> [NeutralAXNode] {
             offConfirmButton: scenario == "confirmation-descendant-off-owner-button",
             duplicateConfirm: scenario == "confirmation-descendant-duplicate-confirm"
         )
-    case "add-project":
+    case "add-project", "add-project-current":
         return [
             root,
             selectorFixtureNode(
                 "sheet",
                 parentId: "root",
                 role: kAXSheetRole as String,
-                text: "Add New Project",
+                text: scenario == "add-project-current" ? "select project root" : "Add New Project",
                 frame: CGRect(x: 220, y: 200, width: 360, height: 180),
                 depth: 1
             ),
@@ -456,7 +481,7 @@ func selectorFixtureNodes(_ scenario: String) -> [NeutralAXNode] {
                 "picker",
                 parentId: "sheet",
                 role: "AXOpenPanel",
-                text: "Open Folder",
+                text: scenario == "add-project-current" ? "" : "Open Folder",
                 frame: CGRect(x: 260, y: 240, width: 280, height: 120),
                 depth: 2
             ),
@@ -866,7 +891,17 @@ func runFixtureAction(_ action: String, arguments: [String]) {
             valid = composerIndex.flatMap {
                 permissionControlIndex(composerIndex: $0, query: query)
             } == nil
-        case "mode-inside", "mode-outside", "mode-hidden-ancestor", "mode-offwindow":
+        case "recording-no-editor", "recording-no-cancel", "recording-duplicate", "recording-hidden", "recording-off-owner", "recording-unrelated-owner":
+            valid = (dictationControlIndex(in: query, phase: .recording) != nil) == (scenario == "recording-no-editor")
+                && dictationControlIndex(in: query, phase: .idle) == nil
+        case "dictation-repeated-attributes", "dictation-duplicate-controls":
+            let control = composerIndex.flatMap {
+                controlIndex(inComposerRegion: $0, query: query, roles: Set([kAXButtonRole as String])) {
+                    dictationTextMatches($0, phase: .idle)
+                }
+            }
+            valid = (control != nil) == (scenario == "dictation-repeated-attributes")
+        case "mode-inside", "mode-repeated-attributes", "mode-outside", "mode-hidden-ancestor", "mode-offwindow":
             guard let composerIndex = uniqueComposerIndex(in: query) else {
                 emit(
                     ControlResult(
@@ -891,12 +926,12 @@ func runFixtureAction(_ action: String, arguments: [String]) {
                 let text = normalized($0)
                 return text == "plan" || text == "planmode"
             }
-            valid = (mode != nil) == (scenario == "mode-inside")
+            valid = (mode != nil) == (["mode-inside", "mode-repeated-attributes"].contains(scenario))
         case "confirmation-valid", "confirmation-nested", "confirmation-descendant-labels":
             valid = fullAccessConfirmationButtonIndex(in: query) != nil
         case "confirmation-ambiguous", "confirmation-sibling-unequal", "confirmation-missing-cancel", "confirmation-hidden", "confirmation-offwindow", "confirmation-off-owner-button", "confirmation-descendant-hidden-label", "confirmation-descendant-off-owner-child", "confirmation-descendant-off-owner-button", "confirmation-descendant-duplicate-confirm":
             valid = fullAccessConfirmationButtonIndex(in: query) == nil
-        case "add-project":
+        case "add-project", "add-project-current":
             valid = addProjectOwnerIndices(in: query).count == 1
         case "add-project-owned":
             guard let owner = addProjectOwnerIndices(in: query).first,
@@ -1092,6 +1127,9 @@ func runFixtureAction(_ action: String, arguments: [String]) {
         switch scenario {
         case "versioned-model":
             valid = pickerMenuTextMatches("5.6 Terra", label: "Terra")
+                && pickerMenuTextMatches("GPT-6.1 Sol", label: "6.1 Sol")
+                && !pickerMenuTextMatches("GPT-6 Sol", label: "6.1 Sol")
+                && !pickerMenuTextMatches("GPT-16.1 Sol", label: "6.1 Sol")
         case "annotated-ultra":
             valid = pickerMenuTextMatches(
                 "Ultra Consumes usage limits faster",
@@ -1306,6 +1344,39 @@ func runFixtureAction(_ action: String, arguments: [String]) {
         )
     }
 
+    if action == "--codex-draft-metadata-fixture" {
+        let payload = arguments.dropFirst().first ?? ""
+        guard let data = Data(base64Encoded: payload), let state = codexDraftMetadata(data) else {
+            emit(ControlResult(ok: false, action: action, requested: nil, model: nil, effort: nil, message: "Draft metadata rejected"), exitCode: 1)
+        }
+        emit(ControlResult(ok: true, action: action, requested: nil, model: state.projectName, effort: String(state.projectRoots.count), draftEmpty: state.prompt.isEmpty, message: "Draft metadata parsed"), exitCode: 0)
+    }
+
+    if action == "--workspace-observation-fixture" {
+        let scenario = arguments.dropFirst().first ?? ""
+        let label = scenario.hasPrefix("review") ? "Review" : scenario.hasPrefix("browser") ? "Browser" : "Side chat"
+        let title = label == "Review" ? "Changes" : label == "Browser" ? "New tab" : "Side chat"
+        let window = selectorFixtureNode("window", parentId: nil, role: "AXWindow", text: "QA", frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        var nodes = [window, selectorFixtureNode("tab", parentId: "window", role: scenario.hasSuffix("transcript") ? "AXStaticText" : "AXRadioButton", text: title, description: title, frame: CGRect(x: 20, y: 20, width: 200, height: 30), hidden: scenario.hasSuffix("hidden"), selected: !scenario.hasSuffix("unselected"))]
+        if scenario.contains("tiny-tab-list") {
+            nodes = [window,
+                selectorFixtureNode("header", parentId: "window", role: "AXGroup", text: "", frame: CGRect(x: 10, y: 10, width: 750, height: 50)),
+                selectorFixtureNode("list", parentId: "header", role: "AXTabGroup", text: "", frame: CGRect(x: 10, y: 30, width: 2, height: 2), hidden: scenario.hasSuffix("hidden")),
+                selectorFixtureNode("tab", parentId: "list", role: "AXRadioButton", text: title, frame: CGRect(x: scenario.hasSuffix("offwindow") ? 900 : 50, y: 20, width: 200, height: 30), selected: true)]
+        }
+        if scenario.hasPrefix("browser") && !scenario.hasSuffix("no-address") {
+            nodes.append(selectorFixtureNode("address", parentId: "window", role: "AXComboBox", text: "Search files or enter a URL", frame: CGRect(x: 20, y: 60, width: 200, height: 30)))
+        }
+        let expected = !["hidden", "transcript", "unselected", "no-address", "offwindow"].contains { scenario.hasSuffix($0) }
+        let valid: Bool
+        if scenario.hasPrefix("sidebar") {
+            nodes = [window, selectorFixtureNode("sidebar", parentId: "window", role: "AXButton", text: "Hide sidebar", description: "Hide sidebar", frame: CGRect(x: 20, y: 20, width: 30, height: 30))]
+            if scenario.hasSuffix("duplicate") { nodes.append(selectorFixtureNode("other", parentId: "window", role: "AXButton", text: "Hide sidebar", frame: CGRect(x: 60, y: 20, width: 30, height: 30))) }
+            valid = (sidebarControlIndex(in: NeutralAXQuery(nodes: nodes)) != nil) == !scenario.hasSuffix("duplicate")
+        } else { valid = workspaceSurfaceVisible(in: NeutralAXQuery(nodes: nodes), label: label) == expected }
+        emit(ControlResult(ok: valid, action: action, requested: scenario, model: nil, effort: nil, message: "Live workspace observation fixture"), exitCode: valid ? 0 : 1)
+    }
+
     if action == "--workspace-shortcut-fixture" {
         let scenario = arguments.dropFirst().first ?? ""
         let expected: (String, CGKeyCode, CGEventFlags)?
@@ -1315,7 +1386,7 @@ func runFixtureAction(_ action: String, arguments: [String]) {
         case "browser":
             expected = ("Browser", 17, .maskCommand)
         case "files":
-            expected = ("Files", 35, .maskCommand)
+            expected = ("Files", 14, [.maskCommand, .maskShift])
         case "side-chat":
             expected = ("Side chat", 1, [.maskCommand, .maskAlternate])
         default:
@@ -1323,20 +1394,24 @@ func runFixtureAction(_ action: String, arguments: [String]) {
         }
         let observed = workspaceShortcut(scenario)
         let before = NeutralAXQuery(nodes: [
+            selectorFixtureNode("window", parentId: nil, role: "AXWindow", text: "QA", frame: CGRect(x: 0, y: 0, width: 800, height: 600)),
             selectorFixtureNode(
                 "surface",
-                parentId: nil,
+                parentId: "window",
                 role: "AXTab",
                 text: expected?.0 ?? "",
+                frame: CGRect(x: 20, y: 20, width: 200, height: 30),
                 selected: false
             ),
         ])
         let after = NeutralAXQuery(nodes: [
+            selectorFixtureNode("window", parentId: nil, role: "AXWindow", text: "QA", frame: CGRect(x: 0, y: 0, width: 800, height: 600)),
             selectorFixtureNode(
                 "surface",
-                parentId: nil,
+                parentId: "window",
                 role: "AXTab",
                 text: expected?.0 ?? "",
+                frame: CGRect(x: 20, y: 20, width: 200, height: 30),
                 selected: true
             ),
         ])
@@ -1449,10 +1524,55 @@ func runFixtureAction(_ action: String, arguments: [String]) {
         )
     }
 
+    if action == "--approval-card-fixture" {
+        let scenario = arguments.dropFirst().first ?? ""
+        let frame = CGRect(x: 0, y: 0, width: 900, height: 700)
+        var nodes = [selectorFixtureNode("root", parentId: nil, role: "AXWindow", text: "", frame: frame),
+            selectorFixtureNode("footer", parentId: "root", role: "AXGroup", text: "", frame: frame, hidden: scenario == "hidden"),
+            selectorFixtureNode("allow", parentId: "footer", role: "AXButton", text: "Allow once", frame: CGRect(x: 500, y: scenario == "offwindow" ? 900 : 600, width: 130, height: 34), enabled: scenario != "disabled"),
+            selectorFixtureNode("deny", parentId: scenario == "split-owner" ? "root" : "footer", role: "AXButton", text: "Deny", frame: CGRect(x: 380, y: 600, width: 100, height: 34))]
+        if scenario != "missing-options" { nodes.append(selectorFixtureNode("options", parentId: "footer", role: "AXPopUpButton", text: "Approval options", frame: CGRect(x: 650, y: 600, width: 30, height: 34))) }
+        if scenario == "duplicate" { nodes.append(selectorFixtureNode("duplicate", parentId: "footer", role: "AXButton", text: "Allow once", frame: CGRect(x: 500, y: 500, width: 130, height: 34))) }
+        if scenario == "composer-present" { nodes.append(selectorFixtureNode("composer", parentId: "root", role: "AXTextArea", text: "", frame: CGRect(x: 200, y: 400, width: 500, height: 40))) }
+        let accepted = codexApprovalCard(in: NeutralAXQuery(nodes: nodes)) != nil
+        let valid = accepted == (scenario == "current-card")
+        emit(ControlResult(ok: valid, action: action, requested: nil, model: nil, effort: nil, message: "Approval footer ownership fixture"), exitCode: valid ? 0 : 1)
+    }
+    if action == "--log-selection-fixture" {
+        let workers = (1...12).map { "/logs/codex-desktop-session-42-t\($0)-i1-000001-0.log" }
+        let startup = "/logs/codex-desktop-session-42-t0-i1-170000-0.log"
+        let current = "/logs/codex-desktop-session-42-t0-i1-000001-0.log"
+        let selected = desktopLogCandidates(workers + [current, startup], processId: 42)
+        let valid = selected.count == 10 && selected.contains(startup) && selected.contains(current) && !selected.contains(workers.last!)
+        emit(ControlResult(ok: valid, action: action, requested: nil, model: nil, effort: nil, message: "Main-process fragments retained beyond worker limit"), exitCode: valid ? 0 : 1)
+    }
+    if action == "--picker-dismissal-fixture" {
+        let scenario = arguments.dropFirst().first ?? ""
+        var presses = 0
+        let closed = dismissPickerUntilClosed(isOpen: {
+            scenario == "stuck" || (scenario == "delayed" && presses < 2)
+        }, dismiss: { presses += 1 }, settle: {})
+        let valid = scenario == "stuck" ? !closed && presses == 4 : closed && presses == (scenario == "delayed" ? 2 : 0)
+        emit(ControlResult(ok: valid, action: action, requested: nil, model: nil, effort: nil, message: "Picker dismissal observation fixture"), exitCode: valid ? 0 : 1)
+    }
+    if action == "--activity-fixture", let payload = arguments.dropFirst().first,
+       let data = Data(base64Encoded: payload), let text = String(data: data, encoding: .utf8) {
+        let events = desktopViewEvents(text)
+        let route = desktopRouteState(text)
+        let selected = route.observed ? route.threadId : events.flatMap { uniqueDesktopView($0) }?.threadId
+        emit(ControlResult(ok: events != nil, action: action, requested: nil, model: selected, effort: String(max(route.cursor, events?.last?.cursor ?? 0)), message: "Host view reduction fixture"), exitCode: events == nil ? 1 : 0)
+    }
     if action == "--power-fixture" {
         let scenario = arguments.dropFirst().first ?? ""
         let valid: Bool
         switch scenario {
+        case "picker-chat-title", "picker-duplicate", "picker-hidden":
+            func popup(_ title: String, hidden: Bool = false) -> ElementInfo {
+                ElementInfo(element: AXUIElementCreateSystemWide(), role: kAXPopUpButtonRole as String, title: title, description: "", value: "", help: "", elementFrame: nil, enabled: true, hidden: hidden, selected: false, parentIndex: nil, depth: 0)
+            }
+            var elements = [popup("Add Astra model selectors"), popup("GPT-6 Astra Extra High", hidden: scenario == "picker-hidden")]
+            if scenario == "picker-duplicate" { elements.append(popup("GPT-6.1 Sol Medium")) }
+            valid = scenario == "picker-chat-title" ? pickerCandidate(in: elements)?.title == "GPT-6 Astra Extra High" : pickerCandidate(in: elements) == nil
         case "fast-control", "fast-control-hidden", "fast-control-disabled", "fast-control-ambiguous", "fast-speed-menu", "fast-speed-option":
             let root = selectorFixtureNode("root", parentId: nil, role: kAXWindowRole as String, text: "", frame: CGRect(x: 0, y: 0, width: 900, height: 700))
             let label = scenario == "fast-speed-menu" ? "Speed Standard" : scenario == "fast-speed-option" ? "Fast" : "Enable Fast mode"
@@ -1466,11 +1586,12 @@ func runFixtureAction(_ action: String, arguments: [String]) {
             }
             let index = fastControlIndex(in: NeutralAXQuery(nodes: nodes), speedMenu: scenario == "fast-speed-menu", option: scenario == "fast-speed-option" ? "fast" : nil)
             valid = ["fast-control", "fast-speed-menu", "fast-speed-option"].contains(scenario) ? index == 1 : index == nil
-        case "accessibility-chromium", "accessibility-chromium-appkit", "accessibility-electron", "accessibility-enabled", "accessibility-denied":
+        case "accessibility-chromium", "accessibility-chromium-appkit", "accessibility-electron", "accessibility-enabled", "accessibility-denied", "accessibility-claude-enhanced-only":
             var enabled: [String] = []
             var settled = 0
             _ = initializePickerAccessibility(
-                read: { scenario == "accessibility-enabled" && $0 == "AXEnhancedUserInterface" },
+                requireManual: scenario == "accessibility-claude-enhanced-only",
+                read: { ["accessibility-enabled", "accessibility-claude-enhanced-only"].contains(scenario) && $0 == "AXEnhancedUserInterface" },
                 enable: { name in
                     enabled.append(name)
                     if scenario == "accessibility-denied" { return .apiDisabled }
@@ -2096,11 +2217,11 @@ func runFixtureAction(_ action: String, arguments: [String]) {
             if let before = state.markerBefore, let after = state.markerAfter {
                 return observedNewMarker(before: before, after: after)
             }
-            if let sameComposer = state.sameComposer,
+            if let uniqueComposerInCapturedWindow = state.uniqueComposerInCapturedWindow,
                let draftIsEmpty = state.draftIsEmpty,
                let before = state.messagesBefore,
                let after = state.messagesAfter {
-                return submittedComposerProof(sameComposer: sameComposer, draftIsEmpty: draftIsEmpty, beforeMessages: before, afterMessages: after)
+                return submittedComposerProof(uniqueComposerInCapturedWindow: uniqueComposerInCapturedWindow, draftIsEmpty: draftIsEmpty, newMessageObserved: state.newMessageObserved ?? (after > before))
             }
             if let pendingRemains = state.pendingRemains {
                 return approvalResolutionObserved(pendingRemains: pendingRemains)

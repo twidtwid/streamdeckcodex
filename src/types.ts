@@ -61,6 +61,7 @@ export interface UsageSnapshot {
 }
 
 export interface ContextSnapshot {
+  cached?: boolean;
   threadId: string;
   usedTokens: number;
   maxTokens: number;

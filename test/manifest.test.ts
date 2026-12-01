@@ -76,7 +76,7 @@ describe("Stream Deck manifest", () => {
       manifest.Profiles.map((profile) => profile.DeviceType).sort(
         (left, right) => left - right,
       ),
-    ).toEqual([0, 1, 2, 7, 9]);
+    ).toEqual([0, 0, 1, 1, 2, 2, 7, 7, 9, 9]);
   });
 
   it("declares the complete companion surface", () => {
@@ -91,7 +91,11 @@ describe("Stream Deck manifest", () => {
         "com.todd.streamdeckcodex.reasoning",
         "com.todd.streamdeckcodex.agent-navigator",
         "com.todd.streamdeckcodex.usage",
+        "com.todd.streamdeckcodex.codex-weekly",
+        "com.todd.streamdeckcodex.claude-weekly",
         "com.todd.streamdeckcodex.context",
+        "com.todd.streamdeckcodex.codex-context",
+        "com.todd.streamdeckcodex.claude-context",
         "com.todd.streamdeckcodex.health",
       ]),
     );
@@ -105,7 +109,7 @@ describe("Stream Deck manifest", () => {
 
   it("ships Marketplace-compliant metadata and action-list artwork", () => {
     expect(manifest.Author).toBe("Todd Dailey");
-    expect(manifest.Category).toBe("Codex Companion");
+    expect(manifest.Category).toBe("Codex + Claude Companion");
     expect(manifest.SupportURL).toBe(
       "https://github.com/twidtwid/streamdeckcodex/issues",
     );

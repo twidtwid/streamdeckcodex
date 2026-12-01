@@ -278,6 +278,64 @@ export function approvalKeySvg(mode: ApprovalDisplayMode): string {
   </svg>`;
 }
 
+const MODE_ACCENT: [RegExp, string][] = [
+  [/^bypass/i, "#FFD166"],
+  [/accept/i, "#7EE787"],
+  [/^plan/i, "#C8A4FF"],
+  [/^auto/i, "#E7A589"],
+  [/^(manual|ask|review)/i, "#79C0FF"],
+  [/^turbo/i, "#FFD166"],
+  [/^default/i, "#7EE787"],
+];
+
+/**
+ * A key whose whole job is to show one app-reported mode name ("Accept
+ * edits", "Bypass permissions"). The mode is the headline, sized to fill the
+ * key on one or two lines; the caption names what the key controls.
+ */
+export function modeKeySvg(
+  mode: string,
+  caption: string,
+  icon: string,
+): string {
+  const name = mode.replace(/ (permissions|mode)$/i, "").trim() || mode;
+  const words = name.split(/\s+/);
+  // Two lines when it shortens the longest line; break at the most balanced point.
+  let lines = [name];
+  for (let i = 1; i < words.length; i++) {
+    const split = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
+    const widest = (candidate: string[]) =>
+      Math.max(...candidate.map((line) => line.length));
+    if (widest(split) < widest(lines)) lines = split;
+  }
+  const longest = Math.max(...lines.map((line) => line.length));
+  // Capitals (the reason codes) run wider than mixed-case mode names.
+  const advance = name === name.toUpperCase() ? 0.74 : 0.6;
+  const size = Math.max(
+    14,
+    Math.min(
+      lines.length === 2 ? 26 : 30,
+      Math.floor(126 / (advance * longest)),
+    ),
+  );
+  const accent =
+    MODE_ACCENT.find(([pattern]) => pattern.test(name))?.[1] ?? "#8D97A5";
+  const first = lines.length === 2 ? 112 - size : 104;
+  const text = lines
+    .map(
+      (line, index) =>
+        `<text x="72" y="${first + index * (size + 2)}" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="${size}" font-weight="800">${escapeXml(line)}</text>`,
+    )
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+    <rect width="144" height="144" fill="#090B0F"/>
+    <rect x="18" y="12" width="108" height="3" rx="1.5" fill="${accent}"/>
+    ${commandIcon(icon, accent, 22, 1.6)}
+    ${text}
+    <text x="72" y="134" text-anchor="middle" fill="#8D97A5" font-family="-apple-system,system-ui,sans-serif" font-size="${SECONDARY_LABEL_SIZE + 1}" font-weight="700">${escapeXml(caption)}</text>
+  </svg>`;
+}
+
 /**
  * Dedicated Codex Micro reference-key renderer.  Command buttons can trade
  * space between an icon and a label; the keycap pages cannot.  This reserves
@@ -318,10 +376,23 @@ export function keycapSvg(
   </svg>`;
 }
 
+/** Positive account-level hint; never implies a reset type or exact count. */
+export function resetAvailabilityKeySvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+    <rect width="144" height="144" fill="#090B0F"/>
+    <rect width="144" height="6" fill="#E7A589"/>
+    <text x="72" y="34" text-anchor="middle" fill="#E7A589" font-family="-apple-system,system-ui,sans-serif" font-size="14" font-weight="750">CLAUDE</text>
+    <text x="72" y="73" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="24" font-weight="800">RESETS</text>
+    <text x="72" y="100" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="20" font-weight="800">AVAILABLE</text>
+    <text x="72" y="127" text-anchor="middle" fill="#9DA5B2" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="750">CACHED STATUS</text>
+  </svg>`;
+}
+
 export function usageKeySvg(
   snapshot: UsageSnapshot | undefined,
   mode: "weekly" | "resets" = "weekly",
   now = Date.now(),
+  labels: { heading?: string; footer?: string; accent?: string } = {},
 ): string {
   const used = Math.round(snapshot?.usedPercent ?? 0);
   const remaining = Math.max(0, 100 - used);
@@ -350,27 +421,41 @@ export function usageKeySvg(
       : snapshot
         ? `${remaining}%`
         : "NO DATA";
-  const heading = mode === "resets" ? "RESETS" : "WEEKLY LEFT";
+  const heading =
+    labels.heading ?? (mode === "resets" ? "RESETS" : "WEEKLY LEFT");
   const footer =
-    mode === "resets" ? "AVAILABLE" : snapshot ? `RESET ${reset}` : "";
+    labels.footer ??
+    (mode === "resets"
+      ? "AVAILABLE"
+      : snapshot && resetMs !== undefined
+        ? `RESET ${reset}`
+        : "");
   const valueSize = snapshot ? 40 : 22;
   const barWidth =
     snapshot && mode === "weekly" ? Math.round(104 * (remaining / 100)) : 0;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
     <rect width="144" height="144" fill="#090B0F"/>
-    <text x="72" y="34" text-anchor="middle" fill="#B8C0CC" font-family="-apple-system,system-ui,sans-serif" font-size="14" font-weight="750" letter-spacing=".25">${heading}</text>
+    ${labels.accent ? `<rect width="144" height="6" fill="${labels.accent}"/>` : ""}
+    <text x="72" y="34" text-anchor="middle" fill="${labels.accent ?? "#B8C0CC"}" font-family="-apple-system,system-ui,sans-serif" font-size="14" font-weight="750" letter-spacing=".25">${escapeXml(heading)}</text>
     <text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="${valueSize}" font-weight="800">${mainValue}</text>
     <rect x="20" y="96" width="104" height="8" rx="4" fill="#2B313B"/>
     <rect x="20" y="96" width="${barWidth}" height="8" rx="4" fill="${color}"/>
-    <text x="72" y="127" text-anchor="middle" fill="${color}" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="750" letter-spacing=".35">${footer}</text>
+    <text x="72" y="127" text-anchor="middle" fill="${color}" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="750" letter-spacing=".35">${escapeXml(footer)}</text>
   </svg>`;
 }
 
 export function contextKeySvg(
   snapshot: ContextSnapshot | undefined,
   mode: ContextView = "remaining",
+  labels: {
+    heading?: string;
+    accent?: string;
+    footer?: string;
+    unavailableValue?: string;
+  } = {},
 ): string {
+  const footer = labels.footer ?? (snapshot?.cached ? "CACHED" : undefined);
   const known = snapshot !== undefined;
   const remaining = snapshot?.remainingPercent ?? 0;
   const used = Math.max(0, 100 - remaining);
@@ -386,19 +471,23 @@ export function contextKeySvg(
   const maxValue = compact[1] ?? "--";
   const barWidth = snapshot ? Math.round(104 * (used / 100)) : 0;
   const valueMarkup = !known
-    ? '<text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="22" font-weight="800">NO DATA</text>'
+    ? `<text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="22" font-weight="800">${escapeXml(labels.unavailableValue ?? "NO DATA")}</text>`
     : mode === "exact"
       ? `<text x="72" y="65" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="24" font-weight="800">${usedValue} <tspan fill="#9DA5B2" font-size="10" font-weight="700">USED</tspan></text>
          <text x="72" y="88" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="21" font-weight="750">${maxValue} <tspan fill="#9DA5B2" font-size="10" font-weight="700">MAX</tspan></text>`
       : `<text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="38" font-weight="800">${remaining}%</text>`;
-  const heading = mode === "remaining" && known ? "CONTEXT LEFT" : "CONTEXT";
+  const heading =
+    labels.heading ??
+    (mode === "remaining" && known ? "CONTEXT LEFT" : "CONTEXT");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
     <rect width="144" height="144" fill="#090B0F"/>
-    <text x="72" y="34" text-anchor="middle" fill="#B8C0CC" font-family="-apple-system,system-ui,sans-serif" font-size="14" font-weight="750" letter-spacing=".25">${heading}</text>
+    ${labels.accent ? `<rect width="144" height="6" fill="${labels.accent}"/>` : ""}
+    <text x="72" y="34" text-anchor="middle" fill="${labels.accent ?? "#B8C0CC"}" font-family="-apple-system,system-ui,sans-serif" font-size="14" font-weight="750" letter-spacing=".25">${escapeXml(heading)}</text>
     ${valueMarkup}
     <rect x="20" y="96" width="104" height="8" rx="4" fill="#2B313B"/>
     <rect x="20" y="96" width="${barWidth}" height="8" rx="4" fill="${color}"/>
+    ${footer ? `<text x="72" y="127" text-anchor="middle" fill="#8D97A5" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="750">${escapeXml(footer)}</text>` : ""}
   </svg>`;
 }
 

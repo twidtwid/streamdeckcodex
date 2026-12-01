@@ -37,6 +37,22 @@ export function parseLatestContext(
   return availability.state === "ready" ? availability.value : undefined;
 }
 
+// A saved token event remains useful while a chat is idle. Keep its exact
+// thread identity and timestamp; freshness controls presentation, not existence.
+export function contextDisplayFromLines(
+  lines: string,
+  threadId: string,
+  now = Date.now(),
+): ContextSnapshot | undefined {
+  const value = parseLatestContext(lines, threadId, now, Infinity);
+  return value
+    ? {
+        ...value,
+        ...(now - value.observedAt > CONTEXT_STALE_MS ? { cached: true } : {}),
+      }
+    : undefined;
+}
+
 export function contextAvailabilityFromLines(
   lines: string,
   threadId: string,

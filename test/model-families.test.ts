@@ -75,7 +75,9 @@ describe("model dial families from cache", () => {
     expect(options.map((option) => option.label)).toEqual(["LUNA", "HELIX"]);
     expect(options[1]).toMatchObject({
       slug: "gpt-7-helix",
-      pickerLabel: "Helix",
+      // The picker label carries the version so same-named families in
+      // different generations match exactly.
+      pickerLabel: "7 Helix",
       displayName: "GPT-7-Helix",
     });
   });

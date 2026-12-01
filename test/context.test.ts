@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compactContext,
+  contextDisplayFromLines,
   CONTEXT_STALE_MS,
   parseLatestContext,
   toggleContextView,
@@ -107,6 +108,21 @@ describe("focused-chat context", () => {
     expect(contextKeySvg(snapshot, "remaining")).not.toContain("BAR");
   });
 
+  it("supports concise provider labels on dedicated context keys", () => {
+    const snapshot = parseLatestContext(
+      tokenEvent("2026-07-25T17:59:00Z", 180_000, 1_000_000),
+      threadId,
+      now,
+    );
+    const svg = contextKeySvg(snapshot, "remaining", {
+      heading: "CLAUDE CONTEXT",
+      accent: "#E7A589",
+    });
+    expect(svg).toContain("CLAUDE CONTEXT");
+    expect(svg).toContain(">82%</text>");
+    expect(svg).toContain('<rect width="144" height="6" fill="#E7A589"/>');
+  });
+
   it("renders unknown instead of a sample number", () => {
     for (const mode of ["remaining", "exact"] as const) {
       const svg = contextKeySvg(undefined, mode);
@@ -117,5 +133,30 @@ describe("focused-chat context", () => {
       expect(svg).not.toContain(">MAX</tspan>");
       expect(svg).not.toMatch(/>\d+%<\/text>/);
     }
+  });
+});
+
+describe("idle context display", () => {
+  it("retains an old reading for its exact chat, labelled cached in both views", () => {
+    const value = contextDisplayFromLines(
+      tokenEvent("2026-07-24T17:59:00Z", 25, 100),
+      threadId,
+      now,
+    );
+    expect(value).toMatchObject({
+      threadId,
+      remainingPercent: 75,
+      cached: true,
+    });
+    for (const view of ["remaining", "exact"] as const)
+      expect(contextKeySvg(value, view)).toContain(">CACHED</text>");
+    expect(contextDisplayFromLines("", "another-chat", now)).toBeUndefined();
+    expect(
+      contextDisplayFromLines(
+        tokenEvent("2026-07-26T00:00:00Z", 25, 100),
+        threadId,
+        now,
+      ),
+    ).toBeUndefined();
   });
 });

@@ -1,0 +1,170 @@
+import AppKit
+import ApplicationServices
+import Foundation
+
+// Newer desktops retain multiple active streams. Prefer renderer-owned route
+// synchronization with complete process history and one supported foreground
+// window. The older host-activity fallback requires exactly one retained view.
+// Never take the last active=true line as a focused-chat witness.
+struct DesktopViewEvent {
+    let threadId: String
+    let active: Bool
+    let cursor: UInt64
+}
+func desktopActivityDiagnostic(_ message: String) {
+    guard ProcessInfo.processInfo.environment["STREAMDECK_ACTIVITY_DIAGNOSTICS"] == "1" else { return }
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+}
+
+func desktopViewEvents(_ text: String) -> [DesktopViewEvent]? {
+    var events: [DesktopViewEvent] = []
+    var cursor: UInt64 = 0
+    for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        cursor += UInt64(line.utf8.count + 1)
+        guard line.contains("[host-app-server-manager] thread_stream_view_activity_changed ") else { continue }
+        // Do not reinterpret the older renderer-specific format.
+        if line.contains("rendererWindow") { continue }
+        var fields: [String: String] = [:]
+        for field in line.split(separator: " ") {
+            let pair = field.split(separator: "=", maxSplits: 1).map(String.init)
+            guard pair.count == 2 else { continue }
+            guard fields[pair[0]] == nil else { return nil }
+            fields[pair[0]] = pair[1]
+        }
+        guard let id = fields["conversationId"], UUID(uuidString: id) != nil,
+              let active = fields["active"], ["true", "false"].contains(active) else { return nil }
+        events.append(DesktopViewEvent(threadId: id.lowercased(), active: active == "true", cursor: cursor))
+    }
+    return events
+}
+
+func uniqueDesktopView(_ events: [DesktopViewEvent]) -> DesktopViewEvent? {
+    var views: [String: DesktopViewEvent] = [:]
+    for event in events {
+        if event.active { views[event.threadId] = event }
+        else { views.removeValue(forKey: event.threadId) }
+    }
+    return views.count == 1 ? views.values.first : nil
+}
+
+// Sidebar owner synchronization describes the renderer route, unlike retained
+// stream activity. Require one renderer/window pair over the complete process
+// history. Unknown routes invalidate the selection, including new-chat drafts.
+struct DesktopRouteState {
+    let observed: Bool
+    let threadId: String?
+    let cursor: UInt64
+}
+func desktopRouteState(_ text: String) -> DesktopRouteState {
+    var owners = Set<String>(); var selected: String?; var cursor: UInt64 = 0
+    var latest: UInt64 = 0; var observed = false; var malformed = false
+    for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        cursor += UInt64(line.utf8.count + 1)
+        guard line.contains("[electron-message-handler] IAB_LIFECYCLE received browser sidebar owner sync ") else { continue }
+        observed = true; latest = cursor; selected = nil
+        var fields: [String: String] = [:]
+        for field in line.split(separator: " ") {
+            let pair = field.split(separator: "=", maxSplits: 1).map(String.init)
+            guard pair.count == 2 else { continue }
+            if fields[pair[0]] != nil { malformed = true }
+            fields[pair[0]] = pair[1]
+        }
+        guard let window = fields["windowId"], Int(window).map({ $0 > 0 }) == true,
+              let renderer = fields["originWebContentsId"], Int(renderer).map({ $0 > 0 }) == true else { malformed = true; continue }
+        owners.insert(window + ":" + renderer)
+        guard let route = fields["ownerRoutePath"], route.hasPrefix("/local/"),
+              let conversation = fields["conversationId"] else { continue }
+        let id = String(route.dropFirst(7)).lowercased()
+        guard UUID(uuidString: id) != nil else { continue }
+        let alias = conversation.hasPrefix("client-new-thread:") && UUID(uuidString: String(conversation.dropFirst(18))) != nil
+        guard conversation.lowercased() == id || alias else { continue }
+        selected = id
+    }
+    return DesktopRouteState(observed: observed, threadId: !malformed && owners.count == 1 ? selected : nil, cursor: latest)
+}
+
+func singleComposerWindowIdentity(_ app: NSRunningApplication) -> String? {
+    guard isCodexFrontmost(app) else { return nil }
+    let root = AXUIElementCreateApplication(app.processIdentifier)
+    guard let focused = try? uniqueFocusedCodexWindow(root) else { return nil }
+    let windows = attribute(root, kAXWindowsAttribute as CFString) as? [AXUIElement] ?? []
+    let contentWindows = windows.filter {
+        guard let frame = captureAXSnapshot($0, maximumDepth: 0).elements.first?.elementFrame else { return false }
+        return frame.width >= 320 && frame.height >= 200
+    }
+    desktopActivityDiagnostic("content windows=\(contentWindows.count)")
+    guard contentWindows.count == 1, sameElement(contentWindows[0], focused) else { return nil }
+    let composerWindows = windows.filter {
+        let snapshot = captureAXSnapshot($0, maximumDepth: maximumCodexWindowTraversalDepth)
+        return (composerCandidates(in: snapshot).count == 1 || codexApprovalCard(in: snapshot.query) != nil) && codexNewDraftComposer(in: snapshot) == nil
+    }
+    desktopActivityDiagnostic("composer windows=\(composerWindows.count)")
+    guard composerWindows.count == 1, sameElement(composerWindows[0], focused),
+          let frame = captureAXSnapshot(focused, maximumDepth: 0).elements.first?.elementFrame else { return nil }
+    let matches = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []).filter {
+        guard ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == app.processIdentifier,
+              let bounds = $0[kCGWindowBounds as String] as? [String: Any],
+              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
+        return abs(rect.minX - frame.minX) < 2 && abs(rect.minY - frame.minY) < 2 && abs(rect.width - frame.width) < 2 && abs(rect.height - frame.height) < 2
+    }
+    guard matches.count == 1, let number = matches[0][kCGWindowNumber as String] as? NSNumber else { return nil }
+    return "activity:\(app.processIdentifier):\(number.stringValue)"
+}
+
+func currentSingleViewWitness() -> DesktopWitness? {
+    guard let app = try? runningCodex(), let launchDate = app.launchDate,
+          let windowIdentity = singleComposerWindowIdentity(app) else { return nil }
+    // Read complete daily fragments for this process in chronological order.
+    // Missing startup, oversized history, truncation, or replacement fail closed.
+    let paths = desktopLogFiles().filter {
+        URL(fileURLWithPath: $0).lastPathComponent.contains("-\(app.processIdentifier)-t0-i1-")
+    }.sorted()
+    guard let path = paths.first, paths.allSatisfy({ $0.hasSuffix("-0.log") }) else { return nil }
+    var baselines: [String: DesktopLogSnapshot] = [:]; var text = ""
+    for fragment in paths {
+        guard let snapshot = logSnapshot(fragment), snapshot.size <= maximumWitnessReadBytes,
+              let handle = FileHandle(forReadingAtPath: fragment) else { return nil }
+        let data = try? handle.read(upToCount: Int(snapshot.size)); try? handle.close()
+        guard let data, data.count == Int(snapshot.size),
+              let chunk = String(data: data, encoding: .utf8), chunk.hasSuffix("\n"),
+              text.utf8.count + data.count <= maximumWitnessReadBytes else { return nil }
+        text += chunk; baselines[fragment] = snapshot
+    }
+    guard let snapshot = baselines[path] else { return nil }
+    guard
+          let startup = text.split(separator: "\n").prefix(40).first(where: { $0.contains(" info Launching app ") }),
+          abs(witnessTimestamp(String(startup), fallback: 0) - launchDate.timeIntervalSince1970) < 10,
+          let events = desktopViewEvents(text),
+          baselines.allSatisfy({ path, before in
+              guard let after = logSnapshot(path) else { return false }; return after.identity == before.identity && after.size >= before.size
+          }),
+          singleComposerWindowIdentity(app) == windowIdentity else { return nil }
+    let route = desktopRouteState(text)
+    guard let selected = route.observed ? route.threadId : uniqueDesktopView(events)?.threadId else { return nil }
+    return DesktopWitness(conversationId: selected, rendererWindowId: windowIdentity, path: path,
+                          cursor: max(route.cursor, events.last?.cursor ?? 0), fileIdentity: snapshot.identity,
+                          observedAt: snapshot.modifiedAt, fileModifiedAt: snapshot.modifiedAt,
+                          baselines: baselines)
+}
+
+func singleViewWitnessStillCurrent(_ expected: DesktopWitness) -> Bool {
+    guard let current = currentSingleViewWitness(), current.conversationId == expected.conversationId,
+          current.rendererWindowId == expected.rendererWindowId,
+          current.path == expected.path, current.fileIdentity == expected.fileIdentity,
+          current.cursor == expected.cursor,
+          expected.baselines.allSatisfy({ path, before in
+              guard let now = current.baselines[path] else { return false }; return now.identity == before.identity && now.size >= before.size
+          }) else { return false }
+    // The combined route/activity cursor rules out A → B → A, including cached tokens.
+    return true
+}
+
+func freshSingleViewWitness(after cursor: DesktopLogCursor) -> DesktopWitness? {
+    guard let current = currentSingleViewWitness(),
+          cursor.snapshots[current.path]?.identity == current.fileIdentity,
+          current.baselines.allSatisfy({ path, now in
+              guard let before = cursor.snapshots[path] else { return true }; return now.identity == before.identity && now.size >= before.size
+          }),
+          current.cursor > current.baselines.keys.reduce(UInt64(0), { $0 + (cursor.snapshots[$1]?.size ?? 0) }) else { return nil }
+    return current
+}
