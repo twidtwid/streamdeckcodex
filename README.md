@@ -1,7 +1,9 @@
-> **v0.3.0-beta.2: Claude Code preview for hardware acceptance.** Native controls
-> have been tested separately on Local and SSH sessions in Claude Desktop 1.46388.4.
+> **v0.3.0-beta.3: current desktop and SDK compatibility preview.** Updated for
+> Claude Desktop 5.11492.5, Codex/ChatGPT 26.1111.21308, and Stream Deck SDK 3.0.4.
 > Physical Mini/Plus acceptance of this candidate is pending; stable v0.2.4 is unchanged.
 > See the [research and capability matrix](docs/claude-integration-research.md).
+> See the [November compatibility record](docs/desktop-compatibility-2026-11.md) and
+> [complete sagan control audit](docs/sagan-control-audit-2026-11-14.md).
 >
 > Every action offers **Codex**, **Claude Code**, or **Follow active app**.
 > Missing settings preserve Codex behavior. Opt-in `streamdeckai-*` profiles follow
@@ -13,24 +15,56 @@
 > including pinned Claude controls. Unsupported features show **UNSUPPORTED**,
 > missing readings show **NO DATA**, and old observations show **STALE**.
 > No hooks, API keys, credential extraction, or companion daemon are required.
+>
+> On Codex/ChatGPT 26.1111, controls currently require one unambiguous chat window.
+> Multiple windows/split views or missing startup activity history show unavailable.
+> See the November QA record for the exact targeting limits.
 
-| Claude capability                                                               | Local       | SSH         | Cloud       |
-| ------------------------------------------------------------------------------- | ----------- | ----------- | ----------- |
-| Model / effort                                                                  | Verified    | Verified    | Unsupported |
-| Permission cycle / Plan                                                         | Verified    | Verified    | Unsupported |
-| Context / weekly usage                                                          | Exposed UI  | Exposed UI  | Unsupported |
-| Fast                                                                            | Opus 5 only | Opus 5 only | Unsupported |
-| Sidebar / Changes                                                               | Verified    | Verified    | Unsupported |
-| Browser pane                                                                    | Verified    | Unsupported | Unsupported |
-| Approvals, new/send/stop, compact, files, side chat, workflows, navigation, PTT | Unsupported | Unsupported | Unsupported |
+| Claude capability                                    | Local       | SSH         | Cloud       |
+| ---------------------------------------------------- | ----------- | ----------- | ----------- |
+| Model / effort / permissions / Plan / Fast           | Verified    | Verified    | Verified    |
+| Context / quota                                      | Exposed UI  | Exposed UI  | Exposed UI  |
+| Sidebar / Changes / Browser / Files                  | Verified    | Verified    | Verified    |
+| Send / Compact / Settings / Skills / Side chat / PTT | Verified    | Verified    | Verified    |
+| New chat / workflow drafts in current workspace      | Verified    | Verified    | Verified    |
+| Approval buttons / session navigation / New Project  | Unavailable | Unavailable | Unavailable |
+
+Local, genuine SSH, and classic Cloud were qualified separately on sagan.
+Cloud workflow creation requires its visible Environment card and a single
+repository so the destination can be verified. The new draft uses the branch
+selected in Claude’s new-session composer and remains unsent for review.
+
+Claude Code **Projects** have separate support: the model dial selects the models
+actually offered by the project picker; the coordinator's effort is **Fixed**.
+Claude Context shows **AUTO / COMPACTION** when the project explicitly reports
+that behavior, and Claude Left reads its visible plan quota. Other Project
+Project controls remain unavailable. Project model changes
+verify the same project/window and unchanged draft before and after selection.
 
 Permission cycling includes every offered mode, including Bypass. Selecting Bypass
 also confirms Claude's workspace-specific first-use dialog. Plan restores the last
 observed non-Plan mode, including Bypass; without history it uses Claude's marked
-Default, or Manual if no default is exposed. Effort previews use the verified names:
-Low, Medium, High, Extra, Max and Ultracode, with the actual slider range checked.
-Weekly usage names the displayed model-family bucket; it does not imply an
-account-wide percentage. These Claude gaps do not alter Codex controls.
+Default, or Manual if no default is exposed. Current effort menus offer Low, Medium,
+High, Extra and Max. Ultracode is now an independent toggle, preserved by effort
+changes; older six-level sliders remain supported. Fast requires the actual offered
+toggle and a verified state change; it never substitutes a different model.
+
+Use **Codex Left**, **Claude Left**, **Codex Context**, and **Claude Context** for
+fixed-provider keys. Codex Left toggles capacity/reset credits on press; Codex
+Context toggles percentage/token counts. Claude Left cycles allowance, weekly reset credits, and Fable reset credits.
+Reset counts refresh from Claude Settings → Usage while visible and stay marked
+CACHED afterward, including after plugin restarts. The cache is scoped to the signed-in account. OPEN USAGE means no balance has been observed yet. Claude
+Context refreshes its exposed reading on press. Each
+uses one readable heading and a provider color. Claude
+quota reads the actual period and bucket exposed by Code; it does not imply an
+account-wide percentage. Last readings remain visible in the background with
+**CACHED** on Claude keys. An observed removal of a quota clears its old value.
+Codex retains the last known context for the exact chat and marks old readings CACHED.
+Keep Claude's Session Details visible for current Context-card readings; empty or
+unexposed data is never represented as zero. These gaps do not alter Codex controls.
+
+Anthropic removed the five-hour limit for verified Ultra accounts; weekly and Fable
+weekly limits remain. See [Ultra plan limits](https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan).
 
 # Stream Deck Codex Companion
 
@@ -95,8 +129,18 @@ If no profile appears, download and open the matching release asset:
 | Stream Deck +    | `streamdeckcodex-plus.streamDeckProfile`        |
 
 For the opt-in shared profiles, replace `streamdeckcodex-` with `streamdeckai-`
-in the asset names above. Shared layouts keep the same positions and display
-unsupported Claude controls explicitly. They do not auto-install over your profiles.
+in the asset names above. These are the new **Codex + Claude Master** profiles,
+with separate Live controls, Workspace, and Workflow pages. Every page reserves
+its last two keys for Previous and Next, including Mini. Plus keeps Workflows,
+Actions, Model, and Effort on its four dials. The four quota/context keys remain
+pinned to their named provider; other controls follow the foreground app.
+
+The masters omit Claude's unavailable approval buttons, session navigator, and
+New Project. The Actions dial skips unavailable commands on the current surface.
+Workflows insert a reviewable draft in the current folder or verified Cloud repository; they never submit it.
+The five original Codex archives and existing hand-built profiles are preserved.
+Master profiles have distinct identities and import separately; they never
+replace or automatically switch an existing profile.
 
 The following layout descriptions describe the full Codex capabilities.
 
@@ -384,3 +428,8 @@ The current requirement-by-requirement release audit is in
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Code of Conduct](CODE_OF_CONDUCT.md) first.
+
+When Claude has no observed exact reset count, a current account-matched local
+status can show **Resets available**. This is a cached yes/no hint, not a weekly or
+Fable count. Expired or mismatched status remains unknown. No Settings navigation
+is needed for this fallback.

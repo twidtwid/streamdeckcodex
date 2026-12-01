@@ -1,8 +1,5 @@
-import {
-  sharedId,
-  sharedProfileName,
-  sharedProfileDocument,
-} from "./lib/shared-profile.mjs";
+import { writeMasterProfile } from "./lib/master-profile.mjs";
+import { sharedId, sharedProfileName } from "./lib/shared-profile.mjs";
 import {
   cp,
   mkdir,
@@ -47,8 +44,14 @@ const profiles = [
   {
     archiveName: "streamdeckcodex-plus",
     profileDirectory: "2533E930-E936-4286-84E4-70B4A8D75417.sdProfile",
+    slug: "plus",
+    columns: 4,
+    rows: 2,
+    model: "20GBD9901",
+    name: "Stream Deck +",
   },
   ...keypadProfiles.map((profile) => ({
+    ...profile,
     archiveName: profile.archiveName,
     profileDirectory: `${profile.archiveName}.sdProfile`,
   })),
@@ -59,29 +62,10 @@ const allProfiles = [
     ...profile,
     sourceArchiveName: profile.archiveName,
     archiveName: sharedProfileName(profile.archiveName),
-    profileDirectory: `${sharedId(profile.profileDirectory)}.sdProfile`,
+    profileDirectory: `${sharedId("master-v2:" + profile.profileDirectory)}.sdProfile`,
     shared: true,
   })),
 ];
-async function adaptShared(directory) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const source = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await adaptShared(source);
-      if (/^[A-F0-9]{8}(?:-[A-F0-9]{4}){3}-[A-F0-9]{12}$/i.test(entry.name))
-        await rename(source, join(directory, sharedId(entry.name)));
-    } else if (entry.name.endsWith(".json")) {
-      await writeFile(
-        source,
-        JSON.stringify(
-          sharedProfileDocument(JSON.parse(await readFile(source, "utf8"))),
-          null,
-          2,
-        ) + "\n",
-      );
-    }
-  }
-}
 const temporary = await mkdtemp(join(tmpdir(), "streamdeckcodex-profile-"));
 const archiveTimestamp = new Date("2000-01-01T00:00:00.000Z");
 
@@ -121,8 +105,19 @@ try {
     const profileRoot = join(temporary, profile.profileDirectory);
     const archive = join(temporary, `${profile.archiveName}.streamDeckProfile`);
     const output = join(outputRoot, `${profile.archiveName}.streamDeckProfile`);
-    await cp(source, profileRoot, { recursive: true });
-    if (profile.shared) await adaptShared(profileRoot);
+    if (profile.shared) {
+      await writeMasterProfile(
+        profileRoot,
+        profile,
+        JSON.parse(
+          await readFile(
+            join(root, "profile-src/profile-contract.json"),
+            "utf8",
+          ),
+        ),
+        join(root, "assets/profile-navigation"),
+      );
+    } else await cp(source, profileRoot, { recursive: true });
     const entries = [
       `${profile.profileDirectory}/`,
       ...(await archiveEntries(profileRoot)).map(

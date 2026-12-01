@@ -37,10 +37,19 @@ describe("opt-in shared profiles", () => {
           { encoding: "utf8" },
         ),
       );
-      expect(root.Name).toContain("Codex + Claude");
+      expect(root.Name).toContain("Codex + Claude Master");
       for (const page of [...root.Pages.Pages, root.Pages.Default])
         expect(entries).toContain(`${rootName}Profiles/${page}/manifest.json`);
       let count = 0;
+      const ids = new Set<string>();
+      const geometry: Record<string, [number, number]> = {
+        plus: [4, 2],
+        mini: [3, 2],
+        neo: [4, 2],
+        xl: [8, 4],
+        "stream-deck": [5, 3],
+      };
+      const [columns, rows] = geometry[device]!;
       for (const path of entries.filter(
         (e) => e.endsWith("/manifest.json") && e.includes("/Profiles/"),
       )) {
@@ -49,15 +58,57 @@ describe("opt-in shared profiles", () => {
             encoding: "utf8",
           }),
         );
+        const keys = page.Controllers?.find(
+          (c: any) => c.Type === "Keypad",
+        )?.Actions;
+        if (keys) {
+          for (const [position, entry] of Object.entries(keys) as [
+            string,
+            any,
+          ][]) {
+            const [column, row] = position.split(",").map(Number);
+            expect(column).toBeGreaterThanOrEqual(0);
+            expect(column).toBeLessThan(columns);
+            expect(row).toBeGreaterThanOrEqual(0);
+            expect(row).toBeLessThan(rows);
+            expect(ids.has(entry.ActionID)).toBe(false);
+            ids.add(entry.ActionID);
+            const image = entry.States?.[0]?.Image;
+            if (image)
+              expect(entries).toContain(path.replace("manifest.json", image));
+          }
+          if (device === "plus")
+            expect(
+              Object.keys(
+                page.Controllers.find((c: any) => c.Type === "Encoder").Actions,
+              ),
+            ).toHaveLength(4);
+          const actions = Object.values(keys) as any[];
+          expect(
+            actions.some((a) => a.UUID === "com.elgato.streamdeck.page.next"),
+          ).toBe(true);
+          expect(
+            actions.some(
+              (a) => a.UUID === "com.elgato.streamdeck.page.previous",
+            ),
+          ).toBe(true);
+        }
         for (const c of page.Controllers ?? [])
           for (const a of Object.values(c.Actions ?? {}) as any[]) {
             if (a.UUID?.startsWith("com.todd.streamdeckcodex.")) {
               count++;
+              expect(a.UUID).not.toMatch(/\.(agent-status|agent-navigator)$/);
+              expect(a.Settings.commandId ?? "").not.toMatch(
+                /^(accept|reject)$/,
+              );
+              expect(a.Settings.action ?? "").not.toMatch(
+                /^(new-project|command:(accept|reject))$/,
+              );
               expect(a.Settings.provider).toBe("auto");
             }
           }
       }
-      expect(count).toBeGreaterThanOrEqual(50);
+      expect(count).toBeGreaterThanOrEqual(40);
     });
   }
 });

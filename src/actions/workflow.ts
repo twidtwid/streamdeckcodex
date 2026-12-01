@@ -106,7 +106,8 @@ export class WorkflowAction extends SingletonAction<WorkflowSettings> {
       );
       if (actionInstance.isKey()) await actionInstance.showOk();
     } catch {
-      await actionInstance.showAlert();
+      if (actionInstance.isKey() || actionInstance.isDial())
+        await actionInstance.showAlert();
     }
   }
 

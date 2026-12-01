@@ -479,6 +479,29 @@ describe("executable 50-key profile contract", () => {
     },
   );
 
+  it("keeps a rotated command dial selection after a page change", async () => {
+    const handler = new CommandAction();
+    const dial = new FakeStreamDeckAction<Record<string, unknown>>(
+      { commandId: "fast" },
+      "dial",
+    );
+    await handler.onWillAppear(keyDown(dial) as any);
+    await handler.onDialRotate({
+      ...keyDown(dial),
+      payload: { ...keyDown(dial).payload, ticks: 1 },
+    } as any);
+    expect(dial.currentSettings()).toMatchObject({
+      commandId: "plan",
+      commandIndex: 1,
+    });
+    await handler.onWillDisappear(keyDown(dial) as any);
+    await handler.onWillAppear(keyDown(dial) as any);
+    await handler.onDialUp(keyDown(dial) as any);
+    expect(harness.executeCommand).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "plan" }),
+      expect.any(String),
+    );
+  });
   it("uses keypad keyDown, not dial events, for Plan Mode and FAST", async () => {
     for (const commandId of ["plan", "fast"]) {
       const row = PROFILE_KEY_CONTRACT.find(

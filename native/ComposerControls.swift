@@ -6,8 +6,14 @@ import Foundation
 func pickerCandidate(in elements: [ElementInfo]) -> ElementInfo? {
     let matches = elements.filter { info in
         guard info.role == (kAXPopUpButtonRole as String) else { return false }
-        let text = normalized("\(info.title) \(info.description)")
-        return !info.hidden && (text.contains("luna") || text.contains("terra") || text.contains("sol") || text.contains("astra"))
+        guard !info.hidden else { return false }
+        // Chat-title menus can contain model names (for example "Add Astra
+        // model selectors"). Only an actual versioned model + effort control
+        // qualifies; substring matching made those chats appear ambiguous.
+        return [info.title, info.description].contains { title in
+            guard let parsed = parsePickerTitle(title) else { return false }
+            return parsed.model.range(of: "^(?:GPT[- ]?)?[0-9]+(?:\\.[0-9]+)* (?:Luna|Terra|Sol|Astra)$", options: [.regularExpression, .caseInsensitive]) != nil
+        }
     }
     return matches.count == 1 ? matches[0] : nil
 }
@@ -27,6 +33,9 @@ func requirePicker(in elements: [ElementInfo]) throws -> ElementInfo {
 }
 
 func pickerMenuTextMatches(_ rawText: String, label: String) -> Bool {
+    if let requested = codexModelIdentity(label) {
+        return codexModelIdentity(rawText) == requested
+    }
     let text = normalized(rawText)
     let target = normalized(label)
     return !target.isEmpty
@@ -35,6 +44,13 @@ func pickerMenuTextMatches(_ rawText: String, label: String) -> Bool {
             || text.hasSuffix(target)
             || text.contains("model\(target)")
             || text.contains("effort\(target)"))
+}
+
+func codexModelIdentity(_ label: String) -> String? {
+    let value = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard let regex = try? NSRegularExpression(pattern: "^(?:gpt[- ]?)?([0-9]+(?:\\.[0-9]+)*) (luna|terra|sol|astra)$"),
+          let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) else { return nil }
+    return (value as NSString).substring(with: match.range(at: 1)) + "-" + (value as NSString).substring(with: match.range(at: 2))
 }
 
 func effortMenuTextMatches(_ rawText: String, label: String) -> Bool {
@@ -237,20 +253,43 @@ func dictationTextMatches(
     }
 }
 
+func dictationControlIndex(in query: NeutralAXQuery, phase: ComposerDictationPhase) -> Int? {
+    if let composerIndex = uniqueComposerIndex(in: query) {
+        return controlIndex(inComposerRegion: composerIndex, query: query,
+                            roles: Set([kAXButtonRole as String])) {
+            dictationTextMatches($0, phase: phase)
+        }
+    }
+    // Current desktops replace the editor with a recording strip. Require both
+    // unique recording controls in the same small visible owner, not transcript
+    // text or a system menu. Never broaden the idle/start selector.
+    guard phase == .recording else { return nil }
+    let buttons = query.nodes.indices.filter {
+        query.nodes[$0].role == (kAXButtonRole as String)
+            && query.nodes[$0].enabled && query.ownerIsVisible($0)
+    }
+    let stops = buttons.filter { dictationTextMatches(neutralNodeText(query.nodes[$0]), phase: .recording) }
+    let cancels = buttons.filter { normalized(neutralNodeText(query.nodes[$0])) == "canceldictation" }
+    guard stops.count == 1, cancels.count == 1,
+          let stop = stops.first, let cancel = cancels.first,
+          let stopFrame = query.nodes[stop].elementFrame,
+          let cancelFrame = query.nodes[cancel].elementFrame,
+          abs(stopFrame.midY - cancelFrame.midY) <= 20 else { return nil }
+    let owners = query.nodes.indices.filter {
+        guard query.nodes[$0].role == "AXGroup", query.ownerIsVisible($0),
+              let frame = query.nodes[$0].elementFrame,
+              frame.width >= 240, frame.height <= 200,
+              frame.intersects(stopFrame), frame.intersects(cancelFrame) else { return false }
+        return query.isDescendant(stop, of: $0) && query.isDescendant(cancel, of: $0)
+    }
+    return owners.isEmpty ? nil : stop
+}
+
 func dictationControl(
     in snapshot: AXSnapshot,
     phase: ComposerDictationPhase
 ) -> ElementInfo? {
-    guard
-        let composerIndex = uniqueComposerIndex(in: snapshot.query),
-        let control = controlIndex(
-            inComposerRegion: composerIndex,
-            query: snapshot.query,
-            roles: Set([kAXButtonRole as String]),
-            predicate: { dictationTextMatches($0, phase: phase) }
-        )
-    else { return nil }
-    return snapshot.elements[control]
+    dictationControlIndex(in: snapshot.query, phase: phase).map { snapshot.elements[$0] }
 }
 
 func composerModeControl(
@@ -388,13 +427,14 @@ func exposeFastControl(in appElement: AXUIElement) throws {
 func readFastMode(_ appElement: AXUIElement) throws -> Bool {
     dismissOpenMenus()
     try exposeFastControl(in: appElement)
-    defer { pressEscape() }
+    defer { try? closePickerMenu(appElement) }
     let snapshot = captureAXSnapshot(appElement)
     guard let active = pickerFastState(in: snapshot.elements) else {
         throw ControlError.failed(
             "Codex opened no verifiable Fast mode state."
         )
     }
+    try closePickerMenu(appElement)
     return active
 }
 
@@ -418,7 +458,7 @@ func fastControlIndex(in query: NeutralAXQuery, speedMenu: Bool = false, option:
 }
 
 func toggleFastMode(appElement: AXUIElement, initial: AXSnapshot) throws -> Bool {
-    defer { dismissOpenMenus() }
+    defer { try? closePickerMenu(appElement) }
     guard let composer = composerCandidates(in: initial).first else {
         throw ControlError.failed("The live Codex composer is unavailable.", "UNAVAILABLE")
     }
@@ -450,7 +490,7 @@ func toggleFastMode(appElement: AXUIElement, initial: AXSnapshot) throws -> Bool
     }) else {
         throw ControlError.failed("The visible Fast control did not confirm a change.", "UNCHANGED")
     }
-    dismissOpenMenus()
+    try closePickerMenu(appElement)
     guard let finalComposer = composerCandidates(in: captureAXSnapshot(appElement)).first,
           composerDraft(finalComposer) == originalDraft else {
         throw ControlError.failed("The composer changed during the Fast toggle.", "TARGET_MISMATCH")
@@ -518,6 +558,23 @@ func approvalModeControl(
     return (elements[controlIndex], mode)
 }
 
+// Current desktop temporarily replaces the composer with an approval footer.
+// All three controls must be unique, visible siblings of the same framed group.
+func codexApprovalCard(in query: NeutralAXQuery) -> (allow: Int, deny: Int)? {
+    func matches(_ role: String, _ label: String) -> [Int] {
+        query.nodes.indices.filter { query.nodes[$0].role == role &&
+            query.nodes[$0].title == label && query.nodes[$0].enabled && query.ownerIsVisible($0) }
+    }
+    let allow = matches("AXButton", "Allow once"), deny = matches("AXButton", "Deny")
+    let options = matches("AXPopUpButton", "Approval options")
+    guard allow.count == 1, deny.count == 1, options.count == 1,
+          let owner = query.parents[allow[0]], query.parents[deny[0]] == owner,
+          query.parents[options[0]] == owner, query.nodes[owner].role == "AXGroup",
+          query.ownerIsVisible(owner),
+          !query.nodes.indices.contains(where: { query.nodes[$0].role == "AXTextArea" && query.ownerIsVisible($0) }) else { return nil }
+    return (allow[0], deny[0])
+}
+
 struct ComposerObservation {
     let pending: Bool
     let pendingTitle: String?
@@ -533,6 +590,9 @@ struct NeutralComposerSnapshot {
 // native fixtures. Mutation selectors query the same neutral node snapshot.
 func evaluateComposerSnapshot(_ snapshot: NeutralComposerSnapshot) -> ComposerObservation? {
     let query = NeutralAXQuery(nodes: snapshot.nodes)
+    if codexApprovalCard(in: query) != nil {
+        return ComposerObservation(pending: true, pendingTitle: "Approval required", approvalMode: nil)
+    }
     let composers = query.nodes.filter {
         $0.role == (kAXTextAreaRole as String)
             && $0.enabled
@@ -988,19 +1048,46 @@ func toggleMode(
     throw ControlError.failed("Unsupported Codex mode.", "UNAVAILABLE")
 }
 
+func dismissPickerUntilClosed(
+    isOpen: () -> Bool,
+    dismiss: () -> Void,
+    settle: () -> Void,
+    attempts: Int = 4
+) -> Bool {
+    for _ in 0..<attempts {
+        if !isOpen() { return true }
+        dismiss(); settle()
+    }
+    return !isOpen()
+}
+
+func closePickerMenu(_ window: AXUIElement) throws {
+    let closed = dismissPickerUntilClosed(
+        isOpen: { pickerMenuOpen(in: captureAXSnapshot(window)) },
+        dismiss: {
+            if let app = try? runningCodex(), isCodexFrontmost(app),
+               let focused = try? uniqueFocusedCodexWindow(AXUIElementCreateApplication(app.processIdentifier)),
+               sameElement(focused, window) { pressEscape() }
+        },
+        settle: { usleep(180_000) }
+    )
+    guard closed else { throw ControlError.failed("Codex's model picker did not close.", "UNCHANGED") }
+}
+
 func applySelection(
     appElement: AXUIElement,
     categoryPrefix: String,
     targetLabel: String,
     initial: AXSnapshot
 ) throws {
-    defer { dismissOpenMenus() }
+    defer { try? closePickerMenu(appElement) }
     try openPickerMenu(appElement: appElement, initial: initial)
     if categoryPrefix == "Model " {
         try selectModel(targetLabel, appElement: appElement)
     } else {
         try selectPower(targetLabel, appElement: appElement, initial: initial)
     }
+    try closePickerMenu(appElement)
 }
 
 /// "Select model" opens a submenu of plain model titles ("5.6 Sol") with a
@@ -1169,15 +1256,19 @@ func pressKey(_ key: CGKeyCode, flags: CGEventFlags = []) throws {
     usleep(60_000)
 }
 
-func sidebarVisibleState(_ elements: [ElementInfo]) -> Bool? {
-    let states = elements.compactMap { info -> Bool? in
-        guard info.role == (kAXButtonRole as String) else { return nil }
-        let text = normalized("\(info.title) \(info.description)")
-        if text == "hidesidebar" { return true }
-        if text == "showsidebar" { return false }
-        return nil
+func sidebarControlIndex(in query: NeutralAXQuery) -> Int? {
+    let matches = query.nodes.indices.filter { index in
+        let node = query.nodes[index]
+        return node.role == "AXButton" && node.enabled && query.ownerIsVisible(index)
+            && [node.title, node.description].contains { ["hidesidebar", "showsidebar"].contains(normalized($0)) }
     }
-    return states.count == 1 ? states[0] : nil
+    return matches.count == 1 ? matches[0] : nil
+}
+
+func sidebarVisibleState(_ elements: [ElementInfo]) -> Bool? {
+    let query = NeutralAXQuery(nodes: neutralNodes(from: elements))
+    guard let index = sidebarControlIndex(in: query) else { return nil }
+    return [query.nodes[index].title, query.nodes[index].description].contains { normalized($0) == "hidesidebar" }
 }
 
 func compactingMarkerCount(_ elements: [ElementInfo]) -> Int {
@@ -1191,21 +1282,20 @@ func observedNewMarker(before: Int, after: Int) -> Bool {
     after > before
 }
 
-func visibleDraftMessageCount(_ elements: [ElementInfo], draft: String) -> Int {
+func visibleDraftMessages(_ elements: [ElementInfo], draft: String) -> [ElementInfo] {
     let expected = normalized(draft)
     return elements.filter { info in
         guard info.role == (kAXStaticTextRole as String) else { return false }
         return normalized(elementText(info)) == expected
-    }.count
+    }
 }
 
 func submittedComposerProof(
-    sameComposer: Bool,
+    uniqueComposerInCapturedWindow: Bool,
     draftIsEmpty: Bool,
-    beforeMessages: Int,
-    afterMessages: Int
+    newMessageObserved: Bool
 ) -> Bool {
-    sameComposer && draftIsEmpty && afterMessages > beforeMessages
+    uniqueComposerInCapturedWindow && draftIsEmpty && newMessageObserved
 }
 
 func approvalResolutionObserved(pendingRemains: Bool) -> Bool {
@@ -1233,13 +1323,40 @@ func workspaceSurfaceVisible(
     label: String
 ) -> Bool {
     let expected = normalized(label)
-    return query.nodes.contains { node in
-        guard normalized(neutralNodeText(node)) == expected else { return false }
-        if node.role == (kAXWindowRole as String) || node.role == "AXHeading" {
-            return true
+    func named(_ index: Int, _ labels: Set<String>) -> Bool {
+        let node = query.nodes[index]
+        var visible = query.ownerIsVisible(index)
+        // Chromium's tab list can report a 2px layout anchor rather than its
+        // children's bounds. Keep this exception scoped to radio tabs inside
+        // a visible tab list and its actual, framed header.
+        if !visible, node.role == "AXRadioButton", !node.hidden,
+           let parent = query.parents[index], query.nodes[parent].role == "AXTabGroup",
+           query.ownerIsVisible(parent), let header = query.parents[parent],
+           query.ownerIsVisible(header), let headerFrame = query.nodes[header].elementFrame,
+           let frame = node.elementFrame, !frame.isEmpty, headerFrame.intersects(frame) {
+            visible = true
         }
-        return (node.role == "AXTab" || node.role == (kAXButtonRole as String))
-            && node.selected
+        return visible && [node.title, node.description].contains { labels.contains(normalized($0)) }
+    }
+    // Current desktop tabs are radio buttons. Their numeric value is state,
+    // not part of their name; transcript text and unselected launch tiles do
+    // not establish an open workspace surface.
+    if expected == "files", query.nodes.indices.contains(where: {
+        named($0, ["hidefiles"]) && query.nodes[$0].role == "AXCheckBox"
+            && (query.nodes[$0].selected || query.nodes[$0].value == "1")
+    }) { return true }
+    var names: Set<String> = [expected]
+    if expected == "review" { names.insert("changes") }
+    if expected == "browser" { names.insert("newtab") }
+    return query.nodes.indices.contains { index in
+        let node = query.nodes[index]
+        guard named(index, names) else { return false }
+        if node.role == "AXWindow" || node.role == "AXHeading" { return true }
+        guard ["AXTab", "AXButton", "AXRadioButton"].contains(node.role), node.selected || (node.role == "AXRadioButton" && node.value == "1") else { return false }
+        if expected == "browser", named(index, ["newtab"]) {
+            return query.nodes.indices.contains { query.nodes[$0].role == "AXComboBox" && named($0, ["searchfilesorenteraurl"]) }
+        }
+        return true
     }
 }
 
@@ -1280,6 +1397,10 @@ func dispatchControl(
             throw ControlError.failed("Compact requires an empty visible composer.", "DRAFT_PRESENT")
         }
         let beforeMarkers = compactingMarkerCount(initial.elements)
+        guard AXUIElementSetAttributeValue(composer.element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success,
+              boolAttribute(composer.element, kAXFocusedAttribute as CFString) else {
+            throw ControlError.failed("Codex could not focus the verified empty composer.", "UNAVAILABLE")
+        }
         try typeCommandAndReturn(payload)
         guard waitUntil(timeout: 2.4, operation: {
             let snapshot = captureAXSnapshot(appElement)
@@ -1303,12 +1424,15 @@ func dispatchControl(
         )?.pending == true else {
             throw ControlError.failed("No visible eligible approval is pending.")
         }
-        try pressKey(36)
-        guard waitUntil(timeout: 1.8, operation: { () -> Bool? in
+        if let card = codexApprovalCard(in: initial.query) {
+            try pressAccessibilityControl(initial.elements[card.allow].element)
+        } else { try pressKey(36) }
+        guard waitUntil(timeout: 2.5, operation: { () -> Bool? in
             let snapshot = captureAXSnapshot(
                 appElement,
                 maximumDepth: maximumCodexWindowTraversalDepth
             )
+            guard composerCandidates(in: snapshot).count == 1 else { return nil }
             return approvalResolutionObserved(
                 pendingRemains: observeComposer(
                     in: snapshot.elements,
@@ -1325,12 +1449,15 @@ func dispatchControl(
         )?.pending == true else {
             throw ControlError.failed("No visible eligible approval is pending.")
         }
-        try pressKey(53)
-        guard waitUntil(timeout: 1.8, operation: { () -> Bool? in
+        if let card = codexApprovalCard(in: initial.query) {
+            try pressAccessibilityControl(initial.elements[card.deny].element)
+        } else { try pressKey(53) }
+        guard waitUntil(timeout: 2.5, operation: { () -> Bool? in
             let snapshot = captureAXSnapshot(
                 appElement,
                 maximumDepth: maximumCodexWindowTraversalDepth
             )
+            guard composerCandidates(in: snapshot).count == 1 else { return nil }
             return approvalResolutionObserved(
                 pendingRemains: observeComposer(
                     in: snapshot.elements,
@@ -1348,24 +1475,29 @@ func dispatchControl(
             throw ControlError.failed("Send requires a nonempty visible composer draft.", "DRAFT_PRESENT")
         }
         let draft = composerDraft(composer)
-        let beforeMessages = visibleDraftMessageCount(
+        let beforeMessages = visibleDraftMessages(
             initial.elements,
             draft: draft
         )
-        try pressKey(36)
+        guard let composerIndex = uniqueComposerIndex(in: initial.query),
+              let send = controlIndex(inComposerRegion: composerIndex, query: initial.query, roles: ["AXButton"], predicate: { normalized($0) == "send" }) else {
+            throw ControlError.failed("The verified composer has no unique Send button.", "UNAVAILABLE")
+        }
+        try pressAccessibilityControl(initial.elements[send].element)
         guard waitUntil(timeout: 1.8, operation: { () -> Bool? in
             let snapshot = captureAXSnapshot(appElement)
             guard
                 let after = composerCandidates(in: snapshot.elements).first
             else { return nil }
             return submittedComposerProof(
-                sameComposer: sameElement(composer.element, after.element),
+                uniqueComposerInCapturedWindow: composerCandidates(in: snapshot).count == 1,
                 draftIsEmpty: composerDraft(after).isEmpty,
-                beforeMessages: beforeMessages,
-                afterMessages: visibleDraftMessageCount(
-                    snapshot.elements,
-                    draft: draft
-                )
+                // Virtualized transcripts can retain the same message count
+                // when a repeated prompt is sent. Prove a newly exposed message
+                // element instead of requiring the count to grow.
+                newMessageObserved: visibleDraftMessages(snapshot.elements, draft: draft).contains { message in
+                    !beforeMessages.contains { sameElement($0.element, message.element) }
+                }
             ) ? true : nil
         }) != nil else {
             throw ControlError.failed("The visible composer did not submit its draft.", "TIMEOUT")
@@ -1374,7 +1506,10 @@ func dispatchControl(
         guard let before = sidebarVisibleState(initial.elements) else {
             throw ControlError.failed("Codex exposes no unambiguous sidebar control.")
         }
-        try pressKey(11, flags: .maskCommand)
+        guard let control = sidebarControlIndex(in: initial.query) else {
+            throw ControlError.failed("Codex exposes no unambiguous sidebar control.")
+        }
+        try pressAccessibilityControl(initial.elements[control].element)
         guard waitUntil(timeout: 1.8, operation: { () -> Bool? in
             let snapshot = captureAXSnapshot(appElement)
             guard
@@ -1397,7 +1532,7 @@ func dispatchControl(
             )
         }
     case "review-panel", "browser", "files", "side-chat":
-        let root = applicationElement ?? appElement
+        let root = appElement
         guard let shortcut = workspaceShortcut(payload) else {
             throw ControlError.failed(
                 "Unsupported Codex workspace shortcut."
@@ -1414,11 +1549,12 @@ func dispatchControl(
                 snapshot.elements,
                 label: shortcut.label
             )
-            return workspaceSurfaceTransitionObserved(before: before, after: after)
-                ? true : nil
+            // Files is a toggle. Review, Browser and Side chat open a tab;
+            // opening an already selected tab is a successful idempotent action.
+            return (payload == "files" ? before != after : after) ? true : nil
         }) != nil else {
             throw ControlError.failed(
-                "Codex did not visibly toggle the \(shortcut.label) surface.",
+                "Codex did not visibly open the \(shortcut.label) surface.",
                 "UNCHANGED"
             )
         }
@@ -1537,7 +1673,10 @@ func launchVerifiedRoute(
         guard let url = components.url, NSWorkspace.shared.open(url), app.activate() else {
             throw ControlError.failed("Codex could not open a new chat.")
         }
-        guard let witness = waitUntil(timeout: 3.5, operation: {
+        if waitUntil(timeout: 2.0, operation: {
+            verifyCodexNewDraft(app, root: appElement, prompt: "", cwd: request.path) ? true : nil
+        }) == true { return }
+        guard let witness = waitUntil(timeout: 1.5, operation: {
             freshNewWitness(after: cursor, excluding: existingIds)
         }) else {
             throw ControlError.failed("Codex emitted no unique fresh new-chat witness.")
@@ -1579,7 +1718,7 @@ func launchVerifiedWorkflow(
     _ request: WorkflowRequest,
     app: NSRunningApplication,
     appElement: AXUIElement
-) throws -> DesktopWitness {
+) throws -> DesktopWitness? {
     let expectedCwd = canonicalPath(request.cwd)
     guard isRegularCanonicalSQLiteDatabase(request.databasePath),
           let databaseIdentity = databaseProvenance(request.databasePath),
@@ -1602,6 +1741,9 @@ func launchVerifiedWorkflow(
         appElement: appElement,
         witness: sourceWitness
     )
+    if let draft = readCodexDraftMetadata(), !draft.prompt.isEmpty {
+        throw ControlError.failed("Clear or send the existing new-chat draft before starting a workflow.", "DRAFT_PRESENT")
+    }
     let cursor = desktopLogCursor()
     var components = URLComponents()
     components.scheme = "codex"
@@ -1614,7 +1756,10 @@ func launchVerifiedWorkflow(
     guard let url = components.url, NSWorkspace.shared.open(url), app.activate() else {
         throw ControlError.failed("Codex could not open the requested workflow task.")
     }
-    guard let witness = waitUntil(timeout: 3.5, operation: {
+    if waitUntil(timeout: 2.5, operation: {
+        verifyCodexNewDraft(app, root: appElement, prompt: request.prompt, cwd: request.cwd) ? true : nil
+    }) == true { return nil }
+    guard let witness = waitUntil(timeout: 1.0, operation: {
         freshNewWitness(after: cursor, excluding: existingIds)
     }) else {
         throw ControlError.failed("Codex emitted no unique fresh workflow task witness.")

@@ -14,6 +14,20 @@ import { HealthAction } from "./actions/health.js";
 import { ModelAction } from "./actions/model.js";
 import { ReasoningAction } from "./actions/reasoning.js";
 import { UsageAction } from "./actions/usage.js";
+import {
+  ClaudeWeeklyAction,
+  CodexWeeklyAction,
+} from "./actions/provider-weekly.js";
+import {
+  ClaudeContextAction,
+  CodexContextAction,
+} from "./actions/provider-context.js";
+import {
+  AntigravityContextAction,
+  AntigravityPermissionsAction,
+  AntigravityUsageAction,
+} from "./actions/antigravity.js";
+import { antigravityStore } from "./lib/antigravity.js";
 import { WorkflowAction } from "./actions/workflow.js";
 import { codexStore } from "./lib/codex-store.js";
 import { releaseSynthesizedKeysSync } from "./lib/automation.js";
@@ -32,6 +46,25 @@ const model = new ProviderAction(new ModelAction());
 const workflow = new ProviderAction(new WorkflowAction());
 const reasoning = new ProviderAction(new ReasoningAction());
 const usage = new ProviderAction(new UsageAction());
+const codexWeekly = new ProviderAction(new CodexWeeklyAction(), {
+  kind: "codex-weekly",
+  provider: "codex",
+});
+const claudeWeekly = new ProviderAction(new ClaudeWeeklyAction(), {
+  kind: "claude-weekly",
+  provider: "claude",
+});
+const codexContext = new ProviderAction(new CodexContextAction(), {
+  kind: "codex-context",
+  provider: "codex",
+});
+const claudeContext = new ProviderAction(new ClaudeContextAction(), {
+  kind: "claude-context",
+  provider: "claude",
+});
+const antigravityUsage = new AntigravityUsageAction();
+const antigravityContext = new AntigravityContextAction();
+const antigravityPermissions = new AntigravityPermissionsAction();
 
 streamDeck.logger.setLevel("info");
 streamDeck.logger.info(
@@ -48,6 +81,13 @@ streamDeck.actions.registerAction(model);
 streamDeck.actions.registerAction(workflow);
 streamDeck.actions.registerAction(reasoning);
 streamDeck.actions.registerAction(usage);
+streamDeck.actions.registerAction(codexWeekly);
+streamDeck.actions.registerAction(claudeWeekly);
+streamDeck.actions.registerAction(codexContext);
+streamDeck.actions.registerAction(claudeContext);
+streamDeck.actions.registerAction(antigravityUsage);
+streamDeck.actions.registerAction(antigravityContext);
+streamDeck.actions.registerAction(antigravityPermissions);
 
 export const refresh = async (): Promise<void> =>
   serializeProviders(async () => {
@@ -55,6 +95,8 @@ export const refresh = async (): Promise<void> =>
     // The account-usage fetch spawns the app server at most once per window;
     // it runs off the critical path and keys render the last cached value.
     void codexStore.usageSnapshot();
+    // Antigravity answers over localhost; its keys render the last reading.
+    void antigravityStore.refresh();
     // One bounded composer observation per tick feeds every key that projects
     // live input; the store limits it to one native spawn per cache window and
     // keeps a structured reason when Codex is unreachable.
@@ -86,6 +128,13 @@ export const refresh = async (): Promise<void> =>
       model.refreshAll(),
       reasoning.refreshAll(),
       usage.refreshAll(),
+      codexWeekly.refreshAll(),
+      claudeWeekly.refreshAll(),
+      codexContext.refreshAll(),
+      claudeContext.refreshAll(),
+      antigravityUsage.refreshAll(),
+      antigravityContext.refreshAll(),
+      antigravityPermissions.refreshAll(),
       command.refreshAll(),
       keycap.refreshAll(),
       workflow.refreshAll(),

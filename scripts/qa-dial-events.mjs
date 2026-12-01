@@ -299,54 +299,6 @@ try {
     throw new Error("The dials did not emit verified steady-state feedback");
   }
 
-  const pttContext = "qa-ptt-key";
-  const pttSettings = { commandId: "dictate" };
-  const pttEvent = (name) =>
-    event("com.todd.streamdeckcodex.command", pttContext, name, {
-      controller: "Keypad",
-      coordinates: { column: 0, row: 0 },
-      settings: pttSettings,
-    });
-  const pttGuardRunning = () =>
-    spawnSync("/usr/bin/pgrep", ["-f", "[p]tt-guard\\.mjs"]).status === 0;
-  harness.send(pttEvent("willAppear"));
-  await waitFor(() =>
-    outbound.some(
-      (message) =>
-        message.event === "setImage" && message.context === pttContext,
-    ),
-  );
-  harness.send(pttEvent("keyDown"));
-  await waitFor(pttGuardRunning);
-  if (
-    outbound.some(
-      (message) =>
-        message.event === "showAlert" && message.context === pttContext,
-    )
-  ) {
-    throw new Error("PTT key-down reported a failure");
-  }
-  harness.send(pttEvent("keyUp"));
-  const pttReleased = await waitFor(() =>
-    outbound.findLast(
-      (message) => message.event === "showOk" && message.context === pttContext,
-    ),
-  );
-  await waitFor(() => !pttGuardRunning());
-  await waitFor(
-    () => {
-      try {
-        return (
-          native("composer-read", undefined, activeThreadId).draftEmpty === true
-        );
-      } catch {
-        return undefined;
-      }
-    },
-    5_000,
-    "a clean composer after PTT release",
-  );
-
   const commandAction = "com.todd.streamdeckcodex.command";
   const planContext = "qa-plan-command";
   const planSettings = { commandIndex: 1 };
@@ -389,6 +341,60 @@ try {
     throw new Error("Plan control did not visibly activate Plan mode");
   }
 
+  // Restore Plan before microphone QA: ambient speech may legitimately produce
+  // a draft. Never treat a successful transcription as a broken release or
+  // silently erase it. Report whether manual QA cleanup is needed.
+  if (native("mode-read", "plan", activeThreadId).active !== initialPlan) {
+    native("mode-toggle", "plan", activeThreadId);
+  }
+
+  const pttContext = "qa-ptt-key";
+  const pttSettings = { commandId: "dictate" };
+  const pttEvent = (name) =>
+    event("com.todd.streamdeckcodex.command", pttContext, name, {
+      controller: "Keypad",
+      coordinates: { column: 0, row: 0 },
+      settings: pttSettings,
+    });
+  const pttGuardRunning = () =>
+    spawnSync("/usr/bin/pgrep", ["-f", "[p]tt-guard\\.mjs"]).status === 0;
+  harness.send(pttEvent("willAppear"));
+  await waitFor(() =>
+    outbound.some(
+      (message) =>
+        message.event === "setImage" && message.context === pttContext,
+    ),
+  );
+  harness.send(pttEvent("keyDown"));
+  await waitFor(pttGuardRunning);
+  if (
+    outbound.some(
+      (message) =>
+        message.event === "showAlert" && message.context === pttContext,
+    )
+  ) {
+    throw new Error("PTT key-down reported a failure");
+  }
+  harness.send(pttEvent("keyUp"));
+  const pttReleased = await waitFor(() =>
+    outbound.findLast(
+      (message) => message.event === "showOk" && message.context === pttContext,
+    ),
+  );
+  await waitFor(() => !pttGuardRunning());
+  const pttComposer = await waitFor(
+    () => {
+      try {
+        const observed = native("composer-read", undefined, activeThreadId);
+        return typeof observed.draftEmpty === "boolean" ? observed : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    15_000,
+    "the composer returning after PTT release",
+  );
+
   const finalPicker = await readPicker(activeThreadId);
   process.stdout.write(
     `${JSON.stringify({
@@ -399,22 +405,29 @@ try {
       modelFeedback: modelActive.payload,
       reasoningFeedback: reasoningActive.payload,
       pttFeedback: pttReleased.event,
+      pttDraftEmpty: pttComposer.draftEmpty,
       planFeedback: planFeedback.payload,
     })}\n`,
   );
 } catch (error) {
   process.stderr.write(
     `${harness.output()}\n${JSON.stringify(
-      outbound.filter(
-        (message) =>
-          message.event === "showAlert" ||
-          [
-            "qa-model-dial",
-            "qa-reasoning-dial",
-            "qa-ptt-key",
-            "qa-plan-command",
-          ].includes(message.context),
-      ),
+      outbound
+        .filter(
+          (message) =>
+            message.event === "showAlert" ||
+            [
+              "qa-model-dial",
+              "qa-reasoning-dial",
+              "qa-ptt-key",
+              "qa-plan-command",
+            ].includes(message.context),
+        )
+        .map((message) =>
+          message.event === "setImage"
+            ? { ...message, payload: { image: "<rendered key>" } }
+            : message,
+        ),
     )}\n`,
   );
   throw error;

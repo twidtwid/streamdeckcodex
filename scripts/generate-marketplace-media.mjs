@@ -19,6 +19,7 @@ const sources = {
   allPages: resolve(visualQaRoot, "all-pages.png"),
 };
 await ensureVisualQa();
+run(process.execPath, ["scripts/render-master-profiles.mjs"]);
 await mkdir(outputRoot, { recursive: true });
 
 await Promise.all([
@@ -60,7 +61,7 @@ async function makeThumbnail() {
       text("CODEX + CLAUDE", 108, 86, 42, "#9CD5FE"),
       text("FOR STREAM DECK", 108, 136, 84, "#F7F9FC"),
       text(
-        "Codex controls · Claude Local + SSH preview · one plugin",
+        "Codex + Claude Code controls · one plugin",
         112,
         238,
         30,
@@ -153,23 +154,30 @@ async function makeCompatibilityGallery() {
   await canvas(
     resolve(outputRoot, "gallery-04-key-actions.png"),
     [
-      eyebrow("LEGACY + OPT-IN SHARED PROFILES"),
+      eyebrow("CODEX + CLAUDE MASTER PROFILES"),
       ...heading("BUILT FOR", "BUTTONS"),
       body("Included layouts fit Stream Deck,", 126, 328),
-      body("Mini, Neo, and XL without dropping", 126, 366),
-      body("actions or adding fake dial controls.", 126, 404),
+      body("Mini, Neo, and XL with on-key", 126, 366),
+      body("page navigation and clear app colors.", 126, 404),
       rule(126, 492, 390, "#7EE787"),
       caption("STREAM DECK + ADDS DIALS", 126, 542, "#7EE787"),
-      body("Agent, Action, Model, and Reasoning are optional dials.", 126, 582),
+      body("Workflows, Actions, Model, and Effort on Plus.", 126, 582),
     ],
-    [layer(sources.allPages, 1040, 148, 540)],
+    [
+      layer(
+        resolve(".cache/master-profile-visuals/plus-overview.png"),
+        900,
+        148,
+        780,
+      ),
+    ],
   );
 }
 
 async function canvas(destination, labels, layers) {
   labels.push(
     text(
-      "CLAUDE LOCAL + SSH · HARDWARE ACCEPTANCE PENDING",
+      "LOCAL · SSH · CLOUD — CAPABILITIES VARY BY SURFACE",
       126,
       918,
       20,

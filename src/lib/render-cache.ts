@@ -42,6 +42,16 @@ function serialize(
   return task;
 }
 
+/** A page reappearance resets the host layout even when the SDK action is reused. */
+export async function resetRender(action: object): Promise<void> {
+  const state = stateFor(action);
+  await serialize(state, async () => {
+    delete state.image;
+    delete state.title;
+    delete state.feedback;
+  });
+}
+
 /** Send a key render only when its image or title transport payload changed. */
 export async function renderKey(
   action: KeyAction,

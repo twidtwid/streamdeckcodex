@@ -121,7 +121,7 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
       streamDeck.logger.warn(
         `Ignored unsupported reasoning level ${current.selected} for ${snapshot.model ?? "current model"}`,
       );
-      await actionInstance.showAlert();
+      if (actionInstance.isDial()) await actionInstance.showAlert();
       return;
     }
     await this.apply(context, actionInstance, current.selected);
@@ -177,7 +177,7 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
           dialFailureFeedback(pickerFailureLabel(error)),
         );
       }
-      await actionInstance.showAlert();
+      if (actionInstance.isDial()) await actionInstance.showAlert();
     }
   }
 

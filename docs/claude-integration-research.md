@@ -4,6 +4,12 @@ Reviewed 2026-09-05. Baseline: plugin v0.2.4; installed Claude Desktop
 1.46388.4 on macOS. This document distinguishes source inspection, synthetic
 tests, and live acceptance. A passing fixture is not evidence of hardware acceptance.
 
+**Update reviewed 2026-11-15:** the current combined picker, independent Ultracode
+toggle, Fast labels, Context card and quota semantics supersede the September
+observations below. See the [current compatibility and QA record](desktop-compatibility-2026-11.md)
+for Claude 5.11492.5, Codex/ChatGPT 26.1111.21308 and SDK 3.0.4. Historical observations
+remain here to explain the retained legacy selectors.
+
 ## Decision and reuse audit
 
 One plugin with application adapters shares SDK actions, images, profile generation,
@@ -69,24 +75,25 @@ a content-root Code session URL, and unique matching Desktop metadata. Titles an
 focus timestamps do not establish identity. Session IDs are namespaced by app,
 window/process and environment. An unrecognized route or environment fails closed.
 
-| Feature                              | Verified mechanism and postcondition                                                           | Accepted environment / limitation                                                                            |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Provider routing                     | Foreground bundle ID; per-action provider; namespaced window/session/environment identity      | Native wrong-provider, window, session, environment and background rejections; automated mixed-profile tests |
-| Model                                | Unique Model picker and offered menu rows; unchanged draft and verified selection              | Local + SSH; primary menu choices                                                                            |
-| Effort                               | Actual accessible integer slider range; Increment/Decrement; verified position and description | Local + SSH; Low, Medium, High, Extra, Max and Ultracode names                                               |
-| Permission cycle / Plan              | Exact offered mode rows; verify selection; restore prior non-Plan mode                         | Local + SSH; full offered cycle including Bypass; first-use workspace confirmation handled                   |
-| Context / weekly usage               | Unique Usage picker in exact correlated Code session; parse displayed percentages and bucket   | Local + SSH; no zero for missing data; model-family quota is labeled                                         |
-| Fast                                 | Opus 5 model-menu checkbox; verify model label Fast suffix and restoration                     | Local + SSH, Opus 5 only; no Fable substitute                                                                |
-| Sidebar / Changes                    | Unique named button or numeric toggle; verify changed state and unchanged draft                | Local + SSH                                                                                                  |
-| Browser pane                         | Unique Browser toggle; verify changed state and unchanged draft                                | Local only; SSH control unavailable in tested session                                                        |
-| Send / stop                          | Guarded implementation exists but is not in the release capability allowlist                   | Unsupported until separately accepted                                                                        |
-| Session discovery / navigation       | Bounded metadata plus exact visible session correlation                                        | Metadata supports identity; navigation unsupported                                                           |
-| Approvals                            | Requires unique approval request/card identity and verified dismissal                          | Unsupported                                                                                                  |
-| New session / workflows              | Requires verified destination identity/project/environment and draft preservation              | Unsupported                                                                                                  |
-| Compact / Files / side chat / skills | Requires feature-specific surface and result proof                                             | Unsupported                                                                                                  |
-| PTT                                  | Visible recording control; hold/release equivalent not yet validated                           | Unsupported; no global dictation fallback                                                                    |
+| Feature                              | Verified mechanism and postcondition                                                                 | Accepted environment / limitation                                                                            |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Provider routing                     | Foreground bundle ID; per-action provider; namespaced window/session/environment identity            | Native wrong-provider, window, session, environment and background rejections; automated mixed-profile tests |
+| Model                                | Unique Model picker and offered menu rows; unchanged draft and verified selection                    | Local + SSH; primary menu choices                                                                            |
+| Effort                               | Combined picker via documented Cmd-Shift-E; named menu rows; verified result. Legacy slider retained | Local + SSH; current Low–Max preserves independent Ultracode toggle                                          |
+| Permission cycle / Plan              | Exact offered mode rows; verify selection; restore prior non-Plan mode                               | Local + SSH; full offered cycle including Bypass; first-use workspace confirmation handled                   |
+| Context / quota usage                | Unique Usage picker and scoped Session Details Context card in exact Code session                    | Local + SSH; period/bucket labeled; missing data never becomes zero; cached readings identified              |
+| Fast                                 | Offered model-menu checkbox; verify combined label's Fast state and unchanged model                  | Local + SSH; current Opus/Fable controls supported when offered; no substitute model                         |
+| Sidebar / Changes                    | Unique named button or numeric toggle; verify changed state and unchanged draft                      | Local + SSH                                                                                                  |
+| Browser pane                         | Unique Browser toggle; verify changed state and unchanged draft                                      | Local + SSH verified on 2026-11-14                                                                           |
+| Send / stop                          | Guarded implementation exists but is not in the release capability allowlist                         | Unsupported until separately accepted                                                                        |
+| Session discovery / navigation       | Bounded metadata plus exact visible session correlation                                              | Metadata supports identity; navigation unsupported                                                           |
+| Approvals                            | Requires unique approval request/card identity and verified dismissal                                | Unsupported                                                                                                  |
+| New session / workflows              | Requires verified destination identity/project/environment and draft preservation                    | Unsupported                                                                                                  |
+| Compact / Files / side chat / skills | Requires feature-specific surface and result proof                                                   | Unsupported                                                                                                  |
+| PTT                                  | Visible recording control; hold/release equivalent not yet validated                                 | Unsupported; no global dictation fallback                                                                    |
 
-Cloud remains unsupported. Local and SSH native transactions passed separately;
+Ordinary Cloud sessions remain unsupported. The November Project exception below
+qualifies only its model picker and displayed telemetry. Local and SSH native transactions passed separately;
 physical hardware acceptance is pending for this prerelease.
 
 ### Live observations after the approved reload
@@ -220,3 +227,96 @@ SSH Auto mode was restored after acceptance testing.
 Fast remains unchanged following the user's clarification. Anthropic's
 [Fast documentation](https://code.claude.com/docs/en/fast-mode) distinguishes supported
 Opus models from other models; this preview retains its verified Opus 5 control.
+
+## Reset-count discovery follow-up — 2026-11-14
+
+Reviewed Claude Desktop 5.11492.5. The visible Usage inventory reports separate
+weekly and Fable balances. The native helper independently read 2 and 1; the SDK
+button harness verified both values and cached display after switching apps.
+
+| Candidate                      | Evidence                                                                                                                                                                                                                                                                                                                                                                                      | Decision                                                                                                                                                                                                                                                          |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop Usage accessibility    | Exact Settings → Your usage → Limit resets hierarchy; row totals reconcile                                                                                                                                                                                                                                                                                                                    | Verified baseline; requires the page to be exposed once per plugin run                                                                                                                                                                                            |
+| Desktop Code usage ring        | Official [Desktop reference](https://code.claude.com/docs/en/desktop#check-usage); observed percentages and scheduled reset time                                                                                                                                                                                                                                                              | No observed banked-credit counts                                                                                                                                                                                                                                  |
+| CLI status line / hooks        | [Status-line schema](https://code.claude.com/docs/en/statusline) documents quota percentages and reset timestamps                                                                                                                                                                                                                                                                             | No documented banked weekly/Fable credit inventory; timestamps must not be converted into counts                                                                                                                                                                  |
+| CLI local reset cache          | `unusedLimitResetStatusCache` contains an account identifier, boolean, checked time and expiry                                                                                                                                                                                                                                                                                                | Only answers whether an unused reset exists; sampled entry was expired; cannot supply separate counts                                                                                                                                                             |
+| Desktop local usage history    | `plan-usage-history.json` v2 stores timestamped quota percentages                                                                                                                                                                                                                                                                                                                             | No reset inventory in inspected file                                                                                                                                                                                                                              |
+| Desktop web caches             | Bounded field-name inspection of Local Storage, Session Storage and HTTP cache                                                                                                                                                                                                                                                                                                                | Matches were compressed analytics or JavaScript definitions, not a verified current inventory. Do not parse analytics into balances                                                                                                                               |
+| Background OAuth usage polling | [Comradex maintenance source](https://github.com/nicosuave/comradex/blob/ec295c6ae4b29dd48cd991617b3e44d78a078507/src/proxy/claude/maintenance.rs) requests `/api/oauth/usage?cedar_ember=1&skip_spend=1`; [tests](https://github.com/nicosuave/comradex/blob/ec295c6ae4b29dd48cd991617b3e44d78a078507/src/proxy/management_reset_credit_tests.rs) cover account-scoped cached grant metadata | Technically promising; uses a bearer credential and an undocumented endpoint, outside the approved integration constraints. No endpoint request made, no credentials extracted, no source adopted. Its fixture does not prove correct weekly/Fable classification |
+
+Comradex reviewed revision: `ec295c6ae4b29dd48cd991617b3e44d78a078507`. No license
+file was found in that checkout; no code was copied or dependency introduced.
+
+[Anthropic's reset documentation](https://support.claude.com/en/articles/17007452-what-is-a-limit-reset)
+points to Settings > Usage and limit-reached messages. No documented direct
+reset-count API or Desktop reset-inventory shortcut was found in the reviewed
+sources. This is a research finding, not proof that no other interface exists.
+
+Recommended next UX improvement within the existing constraints: persist a
+verified, account-scoped inventory with its observation time, explicitly label
+cached data, and offer an intentional refresh that opens Usage and restores the
+prior session/draft. Both account correlation and restoration need verification
+before implementation. Do not silently navigate Settings on every poll. The
+current build still uses its in-memory cache; this recommendation is not shipped.
+
+### Boolean fallback
+
+Implemented the requested fallback: when no exact inventory has been observed, a
+positive unexpired `unusedLimitResetStatusCache` displays **Claude / Resets
+available / Cached status**. It does not label a type or invent a count. Desktop's
+`lastKnownAccountUuid`, CLI's `oauthAccount.accountUuid`, and the cache's account
+identifier must agree. False, malformed, future-dated, expired or account-mismatched
+entries remain unknown. Reads are bounded and do not use credential fields. Exact
+UI counts take priority and are cleared when Desktop account identity changes.
+
+The inspected test machine's account identities matched, but its boolean cache
+was expired. It is correctly rejected; no cache was edited or artificially
+refreshed for acceptance. This fallback's useful availability depends on Claude
+refreshing its own cache. Synthetic positive-path checks are separate from this
+observed expired-cache behavior.
+
+## Claude Code Projects — 2026-11-14 follow-up
+
+User hardware acceptance exposed a surface omitted from the earlier QA matrix:
+Desktop 5.11492.5's Code Project coordinator at the exact first-party
+`/epitaxy/project/chan_…` content URL. This is distinct from UUID-addressed
+Local/SSH sessions. The old adapter returned UNSUPPORTED before reading controls.
+
+Observed Project model menu: Opus 5.5, Fable 5.2, Sonnet 5.5 and Haiku 5.5. The
+menu explicitly states that the coordinator runs at fixed effort. Its Usage
+control reports plan percentages and “Compacts automatically”; it does not expose
+a context percentage. The Project adapter therefore provides model selection,
+Fixed effort, AUTO / COMPACTION context and visible quota only. No percentage or
+adjustable effort is fabricated. Other operations fail closed.
+
+Target proof requires one visible Project content root, one descendant composer
+and Usage control, one matching on-screen window, foreground continuity and a
+re-read of the unchanged content URL. Model selection checks the exact offered
+label and unchanged draft, project and window before and after. It does not use
+sidebar titles or metadata recency. No private API, credentials or app patches.
+
+The complete SDK event path initially failed despite successful native selection:
+unused model/effort dial-down events were doing an extra Accessibility read and
+could cause the following dial-up commit to expire in the queue. Those no-op
+dial-down events are now ignored; Project reads reuse the captured tree instead
+of scanning twice. Fixed-effort inputs do not invoke a change or flash an alert.
+
+`scripts/qa-claude-project.mjs` passed all four model preview/press/release commits
+through the packaged plugin process, verified actual app selection, restored the
+original model, rejected a wrong project, checked the model scale, automatic
+context and fixed-effort display, and rejected any warning alert. This is software
+event acceptance; physical hardware acceptance is a separate check.
+
+## November 15 expanded Desktop controls
+
+The [Sagan live audit](sagan-control-audit-2026-11-14.md) supersedes the September unsupported-command matrix above. Dedicated Local, genuine SSH, and classic Cloud QA sessions were inspected and exercised separately.
+
+- New Local/SSH drafts: installed Cmd-Shift-N shortcut (new session with current settings), exact visible environment preset plus account/folder/SSH identity, then verify the new draft and preserve existing text. Workflows use the same verified destination and never send automatically.
+- Send: current composer-owned Send control, verify emptied composer and sent text in the same session. Compact: exact empty composer, `/compact`, then explicit compaction result.
+- Files and panes: observed toggles and selected-state changes. Side chat: installed shortcut and distinct second composer, preserving the main draft.
+- Skills: observed Add → Slash commands → skills, followed by Local's project view or Cloud's Skills tab. Settings uses the actual Code settings control.
+- PTT: actual recording checkbox; verify start and stop. Reuse the existing plugin child lease for parent-loss/max-hold cleanup, with the captured provider/window/session on release. No hooks, model calls, or companion service.
+- Classic Cloud: case-sensitive `session_` Code content route, one session header and main composer. Independently correlated with its visible cloud-environment card during qualification. No local session JSON exists; no remote private API is used. New-session/workflow creation matches the visible Cloud Environment card’s environment and single repository to the new draft; its selected branch is part of draft identity. Unexposed or ambiguous destination evidence is rejected.
+- Reset inventory: persist only observed, account-scoped weekly/Fable counts in the plugin's own cache. Never modify Claude storage or extract credentials. Saved values are explicitly CACHED.
+
+Reference reviewed November 15: [Desktop reference and keyboard shortcuts](https://code.claude.com/docs/en/desktop). Actual installed controls determine available actions; terminal bindings are not substituted.

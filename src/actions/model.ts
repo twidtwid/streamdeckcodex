@@ -115,7 +115,7 @@ export class ModelAction extends SingletonAction<ModelSettings> {
       streamDeck.logger.warn(
         `Ignored unavailable model ${current.selected || "(none)"}`,
       );
-      await actionInstance.showAlert();
+      if (actionInstance.isDial()) await actionInstance.showAlert();
       return;
     }
 
@@ -159,7 +159,7 @@ export class ModelAction extends SingletonAction<ModelSettings> {
           dialFailureFeedback(pickerFailureLabel(error)),
         );
       }
-      await actionInstance.showAlert();
+      if (actionInstance.isDial()) await actionInstance.showAlert();
     }
   }
 

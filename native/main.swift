@@ -360,23 +360,23 @@ do {
         )
     case "new-project":
         var transaction = try preflight()
-        let beforeSnapshot = captureAXSnapshot(appElement)
+        let beforeSnapshot = transaction.snapshot
         let originalWindow = transaction.window
         try pressKey(31, flags: .maskCommand)
-        guard waitUntil(timeout: 2.4, operation: {
+        guard let openedPicker = waitUntil(timeout: 2.4, operation: {
             singlePassQuery(
                 poll: SinglePassCapture<AXSnapshot>(),
-                capture: { captureAXSnapshot(appElement) },
+                capture: { captureAXSnapshot(originalWindow, skippingChildrenOfRoles: ["AXOutline", "AXTable", "AXBrowser", "AXList"]) },
                 query: { snapshot in
                     newOwnedAddProjectPicker(
                         before: beforeSnapshot,
                         after: snapshot,
                         retainedWindow: originalWindow
-                    )
+                    ).map { snapshot.elements[$0].element }
                 }
             )
             ?? nil
-        }) != nil else {
+        }) else {
             throw ControlError.failed(
                 "Codex did not show a verified Add Project picker."
             )
@@ -389,11 +389,14 @@ do {
             )
         }
         try recordTransactionOperation(&transaction)
-        try postflightTargetTransaction(
-            &transaction,
-            app: app,
-            appElement: appElement
-        )
+        // The newly opened sheet is already proven to belong to this exact
+        // window. Do not walk its potentially enormous directory listing.
+        guard let focused = attribute(appElement, kAXFocusedWindowAttribute as CFString),
+              CFGetTypeID(focused) == AXUIElementGetTypeID(),
+              (sameElement(originalWindow, focused as! AXUIElement) || sameElement(openedPicker, focused as! AXUIElement)),
+              transaction.state.record(.postflight), transaction.state.complete else {
+            throw ControlError.failed("Project picker window changed.", "TARGET_MISMATCH")
+        }
         emit(
             ControlResult(
                 ok: true,
@@ -420,9 +423,9 @@ do {
                 requested: nil,
                 model: nil,
                 effort: nil,
-                rendererWindowId: witness.rendererWindowId,
-                witnessToken: try encodeWitnessToken(witness),
-                message: "The new Codex workflow task has the verified project and draft."
+                rendererWindowId: witness?.rendererWindowId,
+                witnessToken: try witness.map { try encodeWitnessToken($0) },
+                message: "The new Codex workflow draft has the verified project and prompt."
             ),
             exitCode: 0
         )

@@ -78,7 +78,8 @@ func capturedFrame(
 
 func captureAXSnapshot(
     _ root: AXUIElement,
-    maximumDepth: Int = 40
+    maximumDepth: Int = 40,
+    skippingChildrenOfRoles: Set<String> = []
 ) -> AXSnapshot {
     var result: [ElementInfo] = []
     var queue: [(AXUIElement, Int, Int?)] = [(root, 0, nil)]
@@ -100,7 +101,8 @@ func captureAXSnapshot(
             element,
             kAXDescriptionAttribute as CFString
         )
-        let value = stringAttribute(element, kAXValueAttribute as CFString)
+        let rawValue = attribute(element, kAXValueAttribute as CFString)
+        let value = (rawValue as? String) ?? (["AXRadioButton", "AXCheckBox"].contains(role) ? (rawValue as? NSNumber)?.stringValue : nil) ?? ""
         let help = stringAttribute(element, kAXHelpAttribute as CFString)
         let elementFrame = capturedFrame(
             positionValue: attribute(
@@ -134,7 +136,7 @@ func captureAXSnapshot(
                 depth: depth
             )
         )
-        if shouldTraverseAXChildren(atDepth: depth, maximumDepth: maximumDepth) {
+        if !skippingChildrenOfRoles.contains(role), shouldTraverseAXChildren(atDepth: depth, maximumDepth: maximumDepth) {
             let currentIndex = result.count - 1
             queue.append(contentsOf: childElements(element).map { ($0, depth + 1, currentIndex) })
         }
@@ -315,15 +317,16 @@ func normalized(_ value: String) -> String {
         .replacingOccurrences(of: " ", with: "")
 }
 
+// Chromium can expose the same accessible name in both title and description.
+// Deduplicate attributes of one element, never separate controls or descendants.
+func uniqueAXAttributeText(_ values: [String]) -> String {
+    var seen = Set<String>()
+    return values.filter { !$0.isEmpty && seen.insert($0).inserted }
+        .joined(separator: " ")
+}
+
 func elementText(_ info: ElementInfo) -> String {
-    [
-        info.title,
-        info.description,
-        info.value,
-        info.help,
-    ]
-    .filter { !$0.isEmpty }
-    .joined(separator: " ")
+    uniqueAXAttributeText([info.title, info.description, info.value, info.help])
 }
 
 func neutralNodes(from elements: [ElementInfo]) -> [NeutralAXNode] {
@@ -346,9 +349,7 @@ func neutralNodes(from elements: [ElementInfo]) -> [NeutralAXNode] {
 }
 
 func neutralNodeText(_ node: NeutralAXNode) -> String {
-    [node.title, node.description, node.value, node.help]
-        .filter { !$0.isEmpty }
-        .joined(separator: " ")
+    uniqueAXAttributeText([node.title, node.description, node.value, node.help])
 }
 
 // One immutable parent-aware query context per AX capture. It normalizes
@@ -715,7 +716,8 @@ func addProjectOwnerIndices(in query: NeutralAXQuery) -> [Int] {
                 || ownText.contains("openfolder")
             else { return nil }
         }
-        guard isAddProjectPickerPresentation(
+        let rootPicker = node.role == "AXSheet" && [node.title, node.description].contains { normalized($0) == "selectprojectroot" }
+        guard rootPicker || isAddProjectPickerPresentation(
             node.role,
             query.visibleDescendantText[index],
             hasOpenPanel: hasOpenPanel
@@ -754,6 +756,7 @@ func pickerSelectionConfirmed(
     effort: String?
 ) -> Bool {
     if categoryPrefix == "Model " {
+        if let requested = codexModelIdentity(targetLabel) { return codexModelIdentity(model ?? "") == requested }
         return normalized(model ?? "").contains(normalized(targetLabel))
     }
     if categoryPrefix == "Effort " {
@@ -821,8 +824,8 @@ func workspaceShortcut(_ payload: String) -> WorkspaceShortcutSpec? {
     case "files":
         return WorkspaceShortcutSpec(
             label: "Files",
-            key: 35,
-            flags: .maskCommand
+            key: 14,
+            flags: [.maskCommand, .maskShift]
         )
     case "side-chat":
         return WorkspaceShortcutSpec(

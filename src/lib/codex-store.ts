@@ -27,7 +27,10 @@ import {
 } from "./rollout-status.js";
 import { fetchAccountUsage, parseLatestUsage } from "./usage.js";
 import { activeDesktopThreadId } from "./desktop-active.js";
-import { contextAvailabilityFromLines } from "./context.js";
+import {
+  contextAvailabilityFromLines,
+  contextDisplayFromLines,
+} from "./context.js";
 import {
   availabilityReasonFromError,
   ready,
@@ -682,8 +685,13 @@ export class CodexStore {
   }
 
   contextSnapshot(): ContextSnapshot | undefined {
-    const availability = this.contextAvailability();
-    return availability.state === "ready" ? availability.value : undefined;
+    const thread = this.focusedThread();
+    return thread
+      ? contextDisplayFromLines(
+          this.#rolloutTail(thread.rolloutPath),
+          thread.id,
+        )
+      : undefined;
   }
 
   reasoningSnapshot(): ReasoningSnapshot {
@@ -794,11 +802,16 @@ export class CodexStore {
           // The fetch reason is the useful one; a fallback failure adds nothing.
         }
       }
+      const previous = this.#usageCache?.snapshot;
       this.#usageCache = {
         at: Date.now(),
-        ...(snapshot ? { snapshot } : { reason }),
+        ...(snapshot
+          ? { snapshot }
+          : previous
+            ? { snapshot: previous, reason }
+            : { reason }),
       };
-      return snapshot;
+      return snapshot ?? previous;
     })().finally(() => {
       this.#usagePromise = undefined;
     });
@@ -807,8 +820,9 @@ export class CodexStore {
 
   /**
    * The last successful fetch within the current window, served synchronously
-   * while a refresh is in flight. A failed refresh clears it so stale usage is
-   * never shown as current.
+   * while a refresh is in flight. A failed refresh retains the last known
+   * account value for the dedicated capacity key; health still records the
+   * structured failure reason.
    */
   usageSnapshotCached(): UsageSnapshot | undefined {
     return this.#usageCache?.snapshot;
@@ -816,7 +830,7 @@ export class CodexStore {
 
   usageAvailabilityCached(): Availability<UsageSnapshot> {
     const snapshot = this.#usageCache?.snapshot;
-    return snapshot
+    return snapshot && !this.#usageCache?.reason
       ? ready(snapshot, snapshot.observedAt)
       : unavailable(
           this.#usageCache?.reason ?? "not-exposed",

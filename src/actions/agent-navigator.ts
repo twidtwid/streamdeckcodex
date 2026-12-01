@@ -70,7 +70,7 @@ export class AgentNavigatorAction extends SingletonAction<NavigatorSettings> {
       }
       if (actionInstance.isDial()) await this.draw(actionInstance);
     } catch {
-      await actionInstance.showAlert();
+      if (actionInstance.isDial()) await actionInstance.showAlert();
     }
   }
 

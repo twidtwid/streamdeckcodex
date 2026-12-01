@@ -28,9 +28,31 @@ export interface ProviderObservation {
   permission?: string;
   draftEmpty?: boolean;
   fast?: boolean;
+  recording?: boolean;
+  ultracode?: boolean;
+  claudeAccountId?: string;
+  cachedResets?: {
+    accountId: string;
+    weekly: number;
+    fable: number;
+    observedAt: number;
+  };
+  resetAvailabilityHint?: {
+    accountId: string;
+    checkedAt: number;
+    validUntil: number;
+  };
+  weeklyResetsAvailable?: number;
+  fableResetsAvailable?: number;
   weeklyUsedPercent?: number;
   weeklyBucket?: string;
+  usageUsedPercent?: number;
+  usagePeriod?: string;
+  usageBucket?: string;
+  usageAvailability?: "ready" | "unavailable";
   contextUsedPercent?: number;
+  contextAvailability?: "ready" | "empty" | "unavailable" | "automatic";
+  readOnlyScope?: string;
   sessions?: ProviderSession[];
   capabilities?: string[];
   observedAt: number;

@@ -17,6 +17,7 @@ func runningCodex() throws -> NSRunningApplication {
 }
 
 func desktopLogFiles() -> [String] {
+    guard let app = try? runningCodex() else { return [] }
     let root = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Library/Logs/com.openai.codex")
     let formatter = DateFormatter()
@@ -24,22 +25,32 @@ func desktopLogFiles() -> [String] {
     formatter.timeZone = TimeZone(secondsFromGMT: 0)
     formatter.dateFormat = "yyyy/MM/dd"
     let manager = FileManager.default
-    return [Date(), Date(timeIntervalSinceNow: -86_400)].flatMap { date in
+    let candidates = [Date(), Date(timeIntervalSinceNow: -86_400)].flatMap { date in
         let directory = root.appendingPathComponent(formatter.string(from: date))
         return (try? manager.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey]
         )) ?? []
     }
-    .filter { $0.pathExtension == "log" }
+    .filter {
+        guard $0.pathExtension == "log", $0.lastPathComponent.contains("-\(app.processIdentifier)-t") else { return false }
+        let modified = try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        return (modified ?? Date.distantPast) >= (app.launchDate ?? Date.distantPast)
+    }
     .sorted {
         let left = try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let right = try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         return (left ?? .distantPast) > (right ?? .distantPast)
     }
-    .prefix(8).map {
-        $0.standardized.resolvingSymlinksInPath().path
-    }
+    .map { $0.standardized.resolvingSymlinksInPath().path }
+    return desktopLogCandidates(candidates, processId: app.processIdentifier)
+}
+
+func desktopLogCandidates(_ paths: [String], processId: Int32) -> [String] {
+    // New empty worker logs must not evict yesterday's main-process startup.
+    paths.enumerated().filter { index, path in
+        index < 8 || URL(fileURLWithPath: path).lastPathComponent.contains("-\(processId)-t0-i1-")
+    }.map { $0.element }
 }
 
 func desktopLogCursor() -> DesktopLogCursor {
@@ -260,6 +271,9 @@ func freshWitnessEvents(paths: [String], after cursor: DesktopLogCursor, scoped:
 }
 
 func freshWitness(threadId: String, after cursor: DesktopLogCursor) -> DesktopWitness? {
+    if let witness = freshSingleViewWitness(after: cursor) {
+        return witness.conversationId == threadId ? witness : nil
+    }
     let paths = desktopLogFiles()
     guard let collected = freshWitnessEvents(paths: paths, after: cursor, scoped: true),
           let witness = globalNewestWitness(collected.events),
@@ -278,13 +292,19 @@ func freshWitness(threadId: String, after cursor: DesktopLogCursor) -> DesktopWi
 }
 
 func currentWitness(threadId: String) -> DesktopWitness? {
-    currentWitness(in: desktopLogFiles(), threadId: threadId, scoped: true)
+    if let witness = currentSingleViewWitness() {
+        return witness.conversationId == threadId ? witness : nil
+    }
+    return currentWitness(in: desktopLogFiles(), threadId: threadId, scoped: true)
 }
 
 func freshNewWitness(
     after cursor: DesktopLogCursor,
     excluding existingThreadIds: Set<String>
 ) -> DesktopWitness? {
+    if let witness = freshSingleViewWitness(after: cursor) {
+        return existingThreadIds.contains(witness.conversationId) ? nil : witness
+    }
     let paths = desktopLogFiles()
     guard let collected = freshWitnessEvents(paths: paths, after: cursor, scoped: true),
           collected.events.count == 1,
@@ -395,6 +415,7 @@ func canonicalPath(_ path: String) -> String {
 }
 
 func hasCurrentWitness(_ expected: DesktopWitness) -> Bool {
+    if expected.rendererWindowId.hasPrefix("activity:") { return singleViewWitnessStillCurrent(expected) }
     let paths = desktopLogFiles()
     guard paths.contains(expected.path),
           !expected.baselines.isEmpty,
@@ -541,7 +562,7 @@ func validatedTargetWindow(
           state.historyContinuous,
           state.tokenRoundTrips,
           state.frontmost,
-          state.composerCount == 1,
+          (state.composerCount == 1 || (state.composerCount == 0 && state.pendingApprovalCard)),
           let fresh = state.freshWitness,
           fresh.conversationId == requestedThreadId,
           fresh.rendererWindowId == requestedRendererWindowId,
@@ -576,6 +597,7 @@ func verifyTarget(
         throw ControlError.failed("The focused Codex accessibility window changed before mutation.", "TARGET_MISMATCH")
     }
     let windowId = sameFocusedWindow ? "captured" : "changed"
+    let elementsForProof = composerElements ?? captureAXSnapshot(window, maximumDepth: maximumCodexWindowTraversalDepth).elements
     let neutral = NeutralTargetState(
         freshWitness: expected,
         currentWitness: witnessMatches ? expected : nil,
@@ -587,8 +609,8 @@ func verifyTarget(
         allWindowIds: ["captured"],
         focusedWindowIds: [windowId],
         capturedWindowId: "captured",
-        composerCount: composerElements.map { composerCandidates(in: $0).count }
-            ?? composerCandidates(in: window).count
+        composerCount: composerCandidates(in: elementsForProof).count,
+        pendingApprovalCard: codexApprovalCard(in: NeutralAXQuery(nodes: neutralNodes(from: elementsForProof))) != nil
     )
     guard validatedTargetWindow(
         neutral,
@@ -639,6 +661,9 @@ func verifyCurrentTarget(
 func focusCodex(_ app: NSRunningApplication, appElement: AXUIElement, threadId: String?) throws -> TargetContext {
     guard let threadId else {
         throw ControlError.failed("A focused Codex task ID is required for mutation.")
+    }
+    if let current = currentSingleViewWitness(), current.conversationId == threadId {
+        return TargetContext(window: try verifyTarget(app, appElement: appElement, witness: current), witness: current)
     }
     let cursor = desktopLogCursor()
     guard let url = URL(string: "codex://threads/\(threadId)"), NSWorkspace.shared.open(url) else {

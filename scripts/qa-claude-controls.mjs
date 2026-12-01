@@ -19,7 +19,8 @@ const env = {
   ...process.env,
   STREAMDECK_CLAUDE_ACCEPTANCE_ENVIRONMENT: environment,
 };
-if (args.includes("--activate")) {
+function activate() {
+  if (!args.includes("--activate")) return;
   const activation = spawnSync(
     "osascript",
     ["-e", 'tell application "Claude" to activate'],
@@ -28,6 +29,9 @@ if (args.includes("--activate")) {
   assert.equal(activation.status, 0, "Claude activation failed");
 }
 function invoke(action, payload) {
+  // Explicit live QA may bring Claude forward; production adapters never do.
+  // Reassert before each transaction, since inspecting test output can focus Codex.
+  activate();
   const callArgs = [action];
   if (payload)
     callArgs.push(Buffer.from(JSON.stringify(payload)).toString("base64"));
@@ -157,12 +161,15 @@ const final = read();
 assert.equal(final.model, initial.model);
 assert.equal(final.effort, initial.effort);
 assert.equal(final.permission, initial.permission);
+assert.equal(final.fast, initial.fast);
+assert.equal(final.ultracode, initial.ultracode);
 console.log(
   JSON.stringify({
     environment,
     passed: true,
     exercised: exercise,
     weeklyObserved: final.weeklyUsedPercent !== undefined,
+    usagePeriod: final.usagePeriod ?? "unavailable",
     contextObserved: final.contextUsedPercent !== undefined,
   }),
 );

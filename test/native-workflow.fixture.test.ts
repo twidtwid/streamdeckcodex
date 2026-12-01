@@ -122,7 +122,7 @@ describe("native workflow postcondition fixture", () => {
     expect(run({ markerBefore: 1, markerAfter: 1 })).toBe(1);
     expect(
       run({
-        sameComposer: true,
+        uniqueComposerInCapturedWindow: true,
         draftIsEmpty: true,
         messagesBefore: 0,
         messagesAfter: 1,
@@ -130,7 +130,7 @@ describe("native workflow postcondition fixture", () => {
     ).toBe(0);
     expect(
       run({
-        sameComposer: false,
+        uniqueComposerInCapturedWindow: false,
         draftIsEmpty: true,
         messagesBefore: 0,
         messagesAfter: 1,
@@ -138,10 +138,28 @@ describe("native workflow postcondition fixture", () => {
     ).toBe(1);
     expect(
       run({
-        sameComposer: true,
+        uniqueComposerInCapturedWindow: true,
         draftIsEmpty: true,
         messagesBefore: 0,
         messagesAfter: 0,
+      }),
+    ).toBe(1);
+    expect(
+      run({
+        uniqueComposerInCapturedWindow: true,
+        draftIsEmpty: true,
+        messagesBefore: 2,
+        messagesAfter: 2,
+        newMessageObserved: true,
+      }),
+    ).toBe(0);
+    expect(
+      run({
+        uniqueComposerInCapturedWindow: true,
+        draftIsEmpty: true,
+        messagesBefore: 2,
+        messagesAfter: 2,
+        newMessageObserved: false,
       }),
     ).toBe(1);
     expect(run({ pendingRemains: false })).toBe(0);

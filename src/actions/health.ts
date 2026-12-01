@@ -41,7 +41,7 @@ export class HealthAction extends SingletonAction {
     );
   }
 
-  private async draw(actionInstance: Action): Promise<void> {
+  private async draw(actionInstance: Action<{}>): Promise<void> {
     if (!actionInstance.isKey()) return;
     const snapshot = collectHealth(codexStore);
     const component = HEALTH_COMPONENTS[

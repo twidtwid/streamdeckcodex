@@ -31,6 +31,7 @@ import { SingletonAction } from "@elgato/streamdeck";
 import {
   ProviderAction,
   observeProviders,
+  serializeProviders,
 } from "../src/lib/providers/router.js";
 import {
   FakeStreamDeckAction,
@@ -43,7 +44,10 @@ const target = {
   sessionId: "claude-1",
   environment: "local",
 };
-function action(kind: string) {
+function action(
+  kind: string,
+  options: ConstructorParameters<typeof ProviderAction>[1] = {},
+) {
   class Legacy extends SingletonAction<any> {
     override manifestId = `com.todd.streamdeckcodex.${kind}`;
     onKeyDown = vi.fn();
@@ -54,11 +58,12 @@ function action(kind: string) {
     onDidReceiveSettings = vi.fn();
     onWillDisappear = vi.fn();
     refreshAll = vi.fn(async () => {
-      for (const a of this.actions) await a.setTitle("codex");
+      for (const a of this.actions)
+        if (a.isKey() || a.isDial()) await a.setTitle("codex");
     });
   }
   const legacy = new Legacy();
-  return { legacy, router: new ProviderAction(legacy) };
+  return { legacy, router: new ProviderAction(legacy, options) };
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,6 +87,73 @@ beforeEach(() => {
   }));
 });
 describe("shared action adapter", () => {
+  it("shares one observation across a queued page of controls", async () => {
+    const { router } = action("model");
+    const dials = Array.from({ length: 12 }, (_, i) => {
+      const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+      Object.defineProperty(dial, "id", { value: `batch-${i}` });
+      return dial;
+    });
+    await Promise.all(dials.map((dial) => router.onWillAppear(keyEvent(dial))));
+    expect(fake.read).toHaveBeenCalledTimes(1);
+    for (const dial of dials)
+      expect(
+        dial.calls.filter((c) => c.method === "setFeedback").at(-1)?.value,
+      ).toMatchObject({ value: "Fable 5.1" });
+    await router.onDialRotate({
+      ...keyEvent(dials[0]!),
+      payload: { ...keyEvent(dials[0]!).payload, ticks: 1 },
+    });
+    expect(fake.read.mock.calls.length).toBeGreaterThan(1);
+  });
+  it("discards an obsolete page before its queued appearance can read or render", async () => {
+    let release!: () => void;
+    const blocked = serializeProviders(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    await Promise.resolve();
+    const { router } = action("model");
+    const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+    const appeared = router.onWillAppear(keyEvent(dial));
+    await router.onWillDisappear(keyEvent(dial));
+    release();
+    await Promise.all([blocked, appeared]);
+    await router.refreshAll();
+    expect(fake.read).not.toHaveBeenCalled();
+    expect(dial.calls).toEqual([]);
+  });
+  it("does not revive a page that disappeared during its observation", async () => {
+    let release!: (value: any) => void;
+    fake.read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const { router } = action("model");
+    const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+    const appeared = router.onWillAppear(keyEvent(dial));
+    await vi.waitFor(() => expect(fake.read).toHaveBeenCalledOnce());
+    await router.onWillDisappear(keyEvent(dial));
+    release({ ...fake.observation, observedAt: Date.now() });
+    await appeared;
+    await router.refreshAll();
+    expect(dial.calls).toEqual([]);
+  });
+  it("resends unchanged dial feedback when the host restores a page", async () => {
+    const { router } = action("model");
+    const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+    await router.onWillAppear(keyEvent(dial));
+    await router.onWillDisappear(keyEvent(dial));
+    await router.onWillAppear(keyEvent(dial));
+    expect(dial.calls.filter((c) => c.method === "setFeedback")).toHaveLength(
+      2,
+    );
+  });
+
   it("preserves legacy Codex events even when Claude is foreground", async () => {
     const { legacy, router } = action("command");
     const key = new FakeStreamDeckAction({ commandId: "send" });
@@ -182,6 +254,300 @@ describe("shared action adapter", () => {
       ">CLAUDE</text>",
     );
   });
+  it.each(["claude-weekly", "claude-context", "usage", "context", "health"])(
+    "pressing %s refreshes without commands or alerts across app/session changes",
+    async (kind) => {
+      const { router } = action(kind, { kind, provider: "claude" });
+      const key = new FakeStreamDeckAction({});
+      await router.onWillAppear(keyEvent(key));
+      for (const state of [
+        fake.observation,
+        { ...fake.observation, target: { ...target, sessionId: "changed" } },
+        { foreground: "codex" },
+        { reason: "NO DATA" },
+      ]) {
+        fake.observation = state;
+        const before = fake.read.mock.calls.length;
+        await router.onKeyDown(keyEvent(key));
+        await router.onKeyUp(keyEvent(key));
+        expect(fake.read.mock.calls.length).toBeGreaterThan(before);
+      }
+      expect(fake.perform).not.toHaveBeenCalled();
+      expect(key.calls.some((c) => c.method === "showAlert")).toBe(false);
+    },
+  );
+  it("cycles Claude allowance, weekly resets and Fable resets with cached counts after focus changes", async () => {
+    Object.assign(fake.observation, {
+      weeklyResetsAvailable: 2,
+      fableResetsAvailable: 1,
+    });
+    const { router } = action("claude-weekly", {
+      kind: "claude-weekly",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    const image = () =>
+      Buffer.from(
+        (
+          key.calls.filter((c) => c.method === "setImage").at(-1)!
+            .value as string
+        ).split(",")[1]!,
+        "base64",
+      ).toString();
+    await router.onWillAppear(keyEvent(key));
+    await router.onKeyDown(keyEvent(key));
+    await router.onKeyUp(keyEvent(key));
+    expect(image()).toContain("WEEKLY RESETS");
+    expect(image()).toContain(">2</text>");
+    fake.observation = { foreground: "codex" };
+    await router.onKeyDown(keyEvent(key));
+    await router.onKeyUp(keyEvent(key));
+    expect(image()).toContain("FABLE RESETS");
+    expect(image()).toContain(">1</text>");
+    expect(image()).toContain("CACHED");
+    await router.onKeyDown(keyEvent(key));
+    expect(image()).toContain("CLAUDE LEFT");
+    expect(fake.perform).not.toHaveBeenCalled();
+    expect(key.calls.some((c) => c.method === "showAlert")).toBe(false);
+  });
+  it("uses a generic reset hint without inventing type or count and drops it on expiry/account switch", async () => {
+    Object.assign(fake.observation, {
+      claudeAccountId: "account-hint",
+      resetAvailabilityHint: {
+        accountId: "account-hint",
+        checkedAt: Date.now() - 1000,
+        validUntil: Date.now() + 60000,
+      },
+    });
+    const { router } = action("claude-weekly", {
+      kind: "claude-weekly",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    const image = () =>
+      Buffer.from(
+        (
+          key.calls.filter((c) => c.method === "setImage").at(-1)!
+            .value as string
+        ).split(",")[1]!,
+        "base64",
+      ).toString();
+    await router.onWillAppear(keyEvent(key));
+    await router.onKeyDown(keyEvent(key));
+    await router.onKeyUp(keyEvent(key));
+    expect(image()).toContain(">AVAILABLE</text>");
+    expect(image()).toContain("CACHED STATUS");
+    expect(image()).not.toContain("FABLE");
+    expect(image()).not.toContain("WEEKLY");
+    await router.onKeyDown(keyEvent(key));
+    await router.onKeyUp(keyEvent(key));
+    expect(image()).toContain("CLAUDE LEFT");
+    fake.observation.resetAvailabilityHint.validUntil = Date.now() - 1;
+    await router.onKeyDown(keyEvent(key));
+    await router.onKeyUp(keyEvent(key));
+    expect(image()).toContain("NO DATA");
+    fake.observation.claudeAccountId = "other-account";
+    fake.observation.resetAvailabilityHint.validUntil = Date.now() + 60000;
+    await observeProviders();
+    await router.refreshAll();
+    expect(image()).not.toContain(">AVAILABLE</text>");
+    expect(fake.perform).not.toHaveBeenCalled();
+  });
+  it("keeps exact reset counts ahead of the generic hint and clears them across accounts", async () => {
+    Object.assign(fake.observation, {
+      claudeAccountId: "exact-account",
+      weeklyResetsAvailable: 2,
+      fableResetsAvailable: 1,
+      resetAvailabilityHint: {
+        accountId: "exact-account",
+        checkedAt: Date.now() - 1000,
+        validUntil: Date.now() + 60000,
+      },
+    });
+    const { router } = action("claude-weekly", {
+      kind: "claude-weekly",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    const image = () =>
+      Buffer.from(
+        (
+          key.calls.filter((c) => c.method === "setImage").at(-1)!
+            .value as string
+        ).split(",")[1]!,
+        "base64",
+      ).toString();
+    await router.onWillAppear(keyEvent(key));
+    await router.onKeyDown(keyEvent(key));
+    expect(image()).toContain(">2</text>");
+    fake.observation = {
+      claudeAccountId: "another-account",
+      foreground: "claude",
+    };
+    await observeProviders();
+    await router.refreshAll();
+    expect(image()).toContain("NO DATA");
+    expect(image()).not.toContain(">2</text>");
+  });
+  it.each(["model", "reasoning", "command", "workflow", "agent-navigator"])(
+    "does not queue an unused %s dial-down before commit",
+    async (kind) => {
+      const { router } = action(kind);
+      const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+      await router.onWillAppear(keyEvent(dial));
+      const before = fake.read.mock.calls.length;
+      await router.onDialDown(keyEvent(dial));
+      expect(fake.read.mock.calls.length).toBe(before);
+      expect(fake.perform).not.toHaveBeenCalled();
+    },
+  );
+  it("shows automatic Project context and fixed effort without attempting a change", async () => {
+    Object.assign(fake.observation, {
+      readOnlyScope: "chan_project",
+      effort: "Fixed",
+      contextAvailability: "automatic",
+      usageUsedPercent: 53,
+      usagePeriod: "Weekly",
+      usageAvailability: "ready",
+      capabilities: ["model", "model-options", "usage"],
+    });
+    const { router } = action("reasoning");
+    const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+    await router.onWillAppear(keyEvent(dial));
+    await router.onDialRotate({
+      ...keyEvent(dial),
+      payload: { settings: { provider: "claude" }, ticks: 1 },
+    });
+    await router.onDialUp(keyEvent(dial));
+    expect(
+      dial.calls.filter((c) => c.method === "setFeedback").at(-1)?.value,
+    ).toMatchObject({ value: "Fixed" });
+    expect(dial.calls.some((c) => c.method === "showAlert")).toBe(false);
+    expect(fake.perform).not.toHaveBeenCalled();
+    const { router: context } = action("claude-context", {
+      kind: "claude-context",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    await context.onWillAppear(keyEvent(key));
+    const image = Buffer.from(
+      (
+        key.calls.filter((c) => c.method === "setImage").at(-1)!.value as string
+      ).split(",")[1]!,
+      "base64",
+    ).toString();
+    expect(image).toContain(">AUTO</text>");
+    expect(image).toContain("COMPACTION");
+    expect(image).not.toContain("CACHED");
+  });
+  it("keeps the last Claude weekly value visible after Claude moves to the background", async () => {
+    fake.observation.weeklyUsedPercent = 32;
+    fake.observation.weeklyBucket = "Fable";
+    const { router } = action("claude-weekly", {
+      kind: "claude-weekly",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({ provider: "codex" });
+    await router.onWillAppear(keyEvent(key));
+
+    fake.observation = {
+      foreground: "codex",
+      observedAt: Date.now(),
+    };
+    await observeProviders();
+    await router.refreshAll();
+
+    const image = key.calls.filter((call) => call.method === "setImage").at(-1)!
+      .value as string;
+    const svg = Buffer.from(image.split(",")[1]!, "base64").toString();
+    expect(svg).toContain("CLAUDE LEFT");
+    expect(svg).toContain(">68%</text>");
+    expect(svg).toContain(">CACHED</text>");
+    expect(svg).not.toContain("BACKGROUND");
+    expect(svg.match(/CLAUDE/g)).toHaveLength(1);
+  });
+  it("keeps Claude context for one verified session and clears it on a session switch", async () => {
+    fake.observation.contextUsedPercent = 18;
+    const { router } = action("claude-context", {
+      kind: "claude-context",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    await router.onWillAppear(keyEvent(key));
+
+    fake.observation = { foreground: "codex", observedAt: Date.now() };
+    await observeProviders();
+    await router.refreshAll();
+    let image = key.calls.filter((call) => call.method === "setImage").at(-1)!
+      .value as string;
+    let svg = Buffer.from(image.split(",")[1]!, "base64").toString();
+    expect(svg).toContain("CLAUDE CONTEXT");
+    expect(svg).toContain(">82%</text>");
+    expect(svg.match(/CLAUDE/g)).toHaveLength(1);
+
+    fake.observation = {
+      foreground: "claude",
+      target: { ...target, sessionId: "claude-2" },
+      observedAt: Date.now(),
+    };
+    await observeProviders();
+    await router.refreshAll();
+    image = key.calls.filter((call) => call.method === "setImage").at(-1)!
+      .value as string;
+    svg = Buffer.from(image.split(",")[1]!, "base64").toString();
+    expect(svg).toContain("CLAUDE CONTEXT");
+    expect(svg).toContain("NO DATA");
+    expect(svg).not.toContain(">82%</text>");
+  });
+  it("clears a removed Claude quota instead of showing its cached weekly value", async () => {
+    Object.assign(fake.observation, {
+      usageUsedPercent: 32,
+      usagePeriod: "Weekly",
+      usageBucket: "Fable",
+      usageAvailability: "ready",
+    });
+    const { router } = action("claude-weekly", {
+      kind: "claude-weekly",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    await router.onWillAppear(keyEvent(key));
+    delete fake.observation.usageUsedPercent;
+    fake.observation.usageAvailability = "unavailable";
+    await observeProviders();
+    await router.refreshAll();
+    const svg = Buffer.from(
+      (
+        key.calls.filter((c) => c.method === "setImage").at(-1)!.value as string
+      ).split(",")[1]!,
+      "base64",
+    ).toString();
+    expect(svg).toContain("NO DATA");
+    expect(svg).toContain("NOT EXPOSED");
+    expect(svg).not.toContain(">68%</text>");
+  });
+  it("labels a nonweekly Claude quota with its actual period", async () => {
+    Object.assign(fake.observation, {
+      usageUsedPercent: 12,
+      usagePeriod: "Session",
+      usageAvailability: "ready",
+    });
+    const { router } = action("claude-weekly", {
+      kind: "claude-weekly",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    await router.onWillAppear(keyEvent(key));
+    const svg = Buffer.from(
+      (
+        key.calls.filter((c) => c.method === "setImage").at(-1)!.value as string
+      ).split(",")[1]!,
+      "base64",
+    ).toString();
+    expect(svg).toContain(">88%</text>");
+    expect(svg).toContain(">SESSION</text>");
+    expect(svg).not.toContain("WEEKLY");
+  });
   it.each(["command", "keycap"])(
     "renders active Fast consistently on %s keys",
     async (kind) => {
@@ -204,6 +570,33 @@ describe("shared action adapter", () => {
       expect(svg).not.toContain("UNSUPPORTED");
     },
   );
+  it("honors legacy command dial indexes and preserves rotation across reappearance", async () => {
+    fake.observation.capabilities = ["plan", "compact"];
+    const { router } = action("command");
+    const dial = new FakeStreamDeckAction<Record<string, unknown>>(
+      { provider: "claude", commandIndex: 1 },
+      "dial",
+    );
+    await router.onWillAppear(keyEvent(dial));
+    await router.onDialUp(keyEvent(dial));
+    expect(fake.perform).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: "plan" }),
+    );
+    await router.onDialRotate({
+      ...keyEvent(dial),
+      payload: { ...keyEvent(dial).payload, ticks: 1 },
+    });
+    expect(dial.currentSettings()).toMatchObject({
+      commandId: "compact",
+      commandIndex: 2,
+    });
+    await router.onWillDisappear(keyEvent(dial));
+    await router.onWillAppear(keyEvent(dial));
+    await router.onDialUp(keyEvent(dial));
+    expect(fake.perform).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: "compact" }),
+    );
+  });
   it("shows the actual Fast mode state on a command dial", async () => {
     fake.observation.fast = true;
     fake.observation.capabilities = ["fast"];
@@ -236,12 +629,80 @@ describe("shared action adapter", () => {
     });
     expect(
       dial.calls.filter((c) => c.method === "setFeedback").at(-1)?.value,
-    ).toMatchObject({ value: "Ultracode" });
+    ).toMatchObject({
+      value: "Ultracode",
+      indicator: { value: 100, bar_fill_c: "#F4B740" },
+    });
     await router.onDialUp(keyEvent(dial));
     expect(fake.perform.mock.calls.at(-1)![0]).toMatchObject({
       operation: "reasoning",
       value: "slider:5",
     });
+  });
+  it("keeps the Claude model position bar after applying a preview", async () => {
+    fake.perform.mockImplementation(async (request) => ({
+      ...fake.observation,
+      model: request.operation === "model" ? request.value : "Fable 5.1",
+      observedAt: Date.now(),
+      ...(request.operation === "model-options"
+        ? {
+            options: [
+              { value: "Fable 5.1", label: "Fable 5.1" },
+              { value: "Opus 5", label: "Opus 5" },
+              { value: "Sonnet 5", label: "Sonnet 5" },
+              { value: "Haiku 4.5", label: "Haiku 4.5" },
+            ],
+          }
+        : {}),
+    }));
+    const { router } = action("model");
+    const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+    await router.onWillAppear(keyEvent(dial));
+    await router.onDialRotate({
+      ...keyEvent(dial),
+      payload: { settings: { provider: "claude" }, ticks: 1 },
+    });
+    const preview = dial.calls.filter((c) => c.method === "setFeedback").at(-1)
+      ?.value as any;
+    expect(preview).toMatchObject({
+      value: "Opus 5",
+      indicator: { bar_fill_c: "#F4B740" },
+    });
+    expect(preview.indicator.value).toBeCloseTo(100 / 3);
+    await router.onDialUp(keyEvent(dial));
+    const applied = dial.calls.filter((c) => c.method === "setFeedback").at(-1)
+      ?.value as any;
+    expect(applied).toMatchObject({
+      value: "Opus 5",
+      indicator: { bar_fill_c: "#E7A589" },
+    });
+    expect(applied.indicator.value).toBeCloseTo(100 / 3);
+  });
+  it("cancels effort previews and their bar when the model changes in the same session", async () => {
+    fake.perform.mockImplementation(async () => ({
+      ...fake.observation,
+      options: [
+        { value: "Low", label: "Low" },
+        { value: "High", label: "High" },
+      ],
+      observedAt: Date.now(),
+    }));
+    const { router } = action("reasoning");
+    const dial = new FakeStreamDeckAction({ provider: "claude" }, "dial");
+    await router.onWillAppear(keyEvent(dial));
+    await router.onDialRotate({
+      ...keyEvent(dial),
+      payload: { ...keyEvent(dial).payload, ticks: 1 },
+    });
+    fake.observation.model = "Sonnet 5.5";
+    await observeProviders();
+    await router.refreshAll();
+    expect(
+      dial.calls.filter((c) => c.method === "setFeedback").at(-1)?.value,
+    ).toMatchObject({ value: "High", indicator: { value: 0 } });
+    fake.perform.mockClear();
+    await router.onDialUp(keyEvent(dial));
+    expect(fake.perform).not.toHaveBeenCalled();
   });
   it.each(["command", "keycap", "dial"])(
     "restores Bypass through the %s Plan control",
@@ -360,5 +821,70 @@ describe("shared action adapter", () => {
     await down;
     await up;
     expect(legacy.onKeyDown).not.toHaveBeenCalled();
+  });
+});
+
+describe("Claude controls after the live audit", () => {
+  it("releases recording against its captured Claude target after an app switch", async () => {
+    const { router, legacy } = action("command");
+    const key = new FakeStreamDeckAction({
+      provider: "auto",
+      commandId: "dictate",
+    });
+    await router.onWillAppear(keyEvent(key));
+    await router.onKeyDown(keyEvent(key));
+    expect(fake.perform).toHaveBeenLastCalledWith({
+      operation: "dictate",
+      target,
+    });
+    fake.observation = { foreground: "codex", observedAt: Date.now() };
+    await router.onKeyUp(keyEvent(key));
+    expect(fake.perform).toHaveBeenLastCalledWith({
+      operation: "dictation-stop",
+      target,
+    });
+    expect(legacy.onKeyUp).not.toHaveBeenCalled();
+  });
+  it("stops recording when its key disappears", async () => {
+    const { router } = action("command");
+    const key = new FakeStreamDeckAction({
+      provider: "claude",
+      commandId: "dictate",
+    });
+    await router.onWillAppear(keyEvent(key));
+    await router.onKeyDown(keyEvent(key));
+    await router.onWillDisappear(keyEvent(key));
+    expect(fake.perform).toHaveBeenLastCalledWith({
+      operation: "dictation-stop",
+      target,
+    });
+  });
+  it("skips unavailable commands instead of offering dead dial positions", async () => {
+    fake.observation.capabilities = ["files", "compact"];
+    const { router } = action("command");
+    const dial = new FakeStreamDeckAction(
+      { provider: "claude", commandId: "fast" },
+      "dial",
+    );
+    await router.onWillAppear(keyEvent(dial));
+    await router.onDialRotate({
+      ...keyEvent(dial),
+      payload: { settings: dial.currentSettings(), ticks: 1 },
+    } as any);
+    expect(
+      dial.calls.filter((c) => c.method === "setSettings").at(-1)?.value,
+    ).toMatchObject({ commandId: "compact" });
+  });
+  it("does not silently ignore a Claude workflow's saved Codex folder override", async () => {
+    const { router } = action("workflow");
+    const key = new FakeStreamDeckAction({
+      provider: "claude",
+      workflowId: "debug",
+      path: "/different-project",
+    });
+    await router.onWillAppear(keyEvent(key));
+    await router.onKeyDown(keyEvent(key));
+    expect(fake.perform).not.toHaveBeenCalled();
+    expect(key.calls.some((c) => c.method === "showAlert")).toBe(true);
   });
 });

@@ -2,6 +2,9 @@ import { spawnSync } from "node:child_process";
 
 const targetRunner = process.env.STREAMDECK_PTT_TARGET_RUNNER;
 const targetWitnessToken = process.env.STREAMDECK_PTT_WITNESS_TOKEN;
+const claudeTarget = process.env.STREAMDECK_PTT_CLAUDE_TARGET
+  ? JSON.parse(process.env.STREAMDECK_PTT_CLAUDE_TARGET)
+  : undefined;
 const maxHoldMs = Math.max(
   100,
   Number(process.env.STREAMDECK_PTT_MAX_HOLD_MS ?? 60_000),
@@ -16,10 +19,24 @@ function runTargetControl(action, witnessToken) {
   if (!targetRunner) {
     throw new Error("Missing Codex accessibility control for push-to-talk.");
   }
-  const args = witnessToken ? [action, witnessToken] : [action];
+  const args = claudeTarget
+    ? [
+        "claude",
+        Buffer.from(
+          JSON.stringify({
+            target: claudeTarget,
+            operation:
+              action === "dictation-start" ? "dictate" : "dictation-stop",
+          }),
+        ).toString("base64"),
+      ]
+    : witnessToken
+      ? [action, witnessToken]
+      : [action];
   const result = spawnSync(targetRunner, args, {
     encoding: "utf8",
     windowsHide: true,
+    timeout: 12000,
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {
@@ -28,6 +45,7 @@ function runTargetControl(action, witnessToken) {
       `Codex PTT ${action} exited with ${result.status ?? "unknown"}${detail}`,
     );
   }
+  if (claudeTarget) return JSON.parse(result.stdout).providerState;
 }
 
 function processFailureDetail(result) {
@@ -47,10 +65,21 @@ function processFailureDetail(result) {
 function release() {
   if (released) return;
   released = true;
-  runTargetControl("dictation-stop");
+  const result = runTargetControl("dictation-stop");
+  if (claudeTarget)
+    process.stdout.write(`CLAUDE_STOPPED ${JSON.stringify(result)}\n`);
 }
 
 function verifyTarget() {
+  if (claudeTarget) {
+    if (
+      claudeTarget.provider !== "claude" ||
+      !claudeTarget.sessionId ||
+      !claudeTarget.windowId
+    )
+      throw new Error("Invalid Claude recording target");
+    return; // The Claude transaction verifies the full captured target before starting.
+  }
   if (!targetRunner && !targetWitnessToken) return;
   if (!targetRunner || !targetWitnessToken) {
     throw new Error("Incomplete exact-target witness for push-to-talk.");
@@ -79,8 +108,10 @@ process.stdin.resume();
 const timeout = setTimeout(stop, maxHoldMs);
 try {
   verifyTarget();
-  runTargetControl("dictation-start", targetWitnessToken);
-  process.stdout.write("READY\n");
+  const started = runTargetControl("dictation-start", targetWitnessToken);
+  process.stdout.write(
+    claudeTarget ? `CLAUDE_READY ${JSON.stringify(started)}\n` : "READY\n",
+  );
   await stopped;
 } finally {
   clearTimeout(timeout);

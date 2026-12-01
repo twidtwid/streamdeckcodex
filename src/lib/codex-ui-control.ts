@@ -266,6 +266,9 @@ export interface LiveComposerState {
 }
 
 const composerWitnesses = new Map<string, string>();
+// Current desktop target proofs include the process-generation activity history
+// and window correlation; observed reads take about 1.5 s on a populated chat.
+const COMPOSER_READ_TIMEOUT_MS = 3_000;
 
 type NativeInvoker = typeof invoke;
 
@@ -279,7 +282,7 @@ async function readLiveComposerStateUsing(
     parsed = await invokeControl(
       "composer-read",
       cachedWitness,
-      1_200,
+      COMPOSER_READ_TIMEOUT_MS,
       threadId,
     );
   } catch (error) {
@@ -292,7 +295,12 @@ async function readLiveComposerStateUsing(
       throw error;
     }
     composerWitnesses.delete(threadId);
-    parsed = await invokeControl("composer-read", undefined, 1_200, threadId);
+    parsed = await invokeControl(
+      "composer-read",
+      undefined,
+      COMPOSER_READ_TIMEOUT_MS,
+      threadId,
+    );
   }
   if (
     typeof parsed.pendingInput !== "boolean" ||

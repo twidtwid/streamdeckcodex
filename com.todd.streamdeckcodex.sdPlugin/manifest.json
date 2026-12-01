@@ -5,6 +5,7 @@
       "Controllers": ["Keypad"],
       "Icon": "imgs/actions/command",
       "Name": "Approval Mode",
+      "PropertyInspectorPath": "ui/inspector.html",
       "States": [
         {
           "Image": "imgs/actions/command",
@@ -12,7 +13,7 @@
           "TitleAlignment": "bottom"
         }
       ],
-      "Tooltip": "Cycle available permission modes for the selected app. Claude excludes Bypass confirmation.",
+      "Tooltip": "Cycle the selected app's offered permission modes. Claude includes Bypass and its workspace confirmation.",
       "UUID": "com.todd.streamdeckcodex.approval-mode"
     },
     {
@@ -98,7 +99,7 @@
         "layout": "$B1",
         "TriggerDescription": {
           "Push": "Apply displayed model",
-          "Rotate": "Preview Luna, Terra, or Sol"
+          "Rotate": "Preview available models"
         }
       },
       "Icon": "imgs/actions/model",
@@ -158,6 +159,7 @@
       "Controllers": ["Keypad"],
       "Icon": "imgs/actions/usage",
       "Name": "Live Usage",
+      "PropertyInspectorPath": "ui/inspector.html",
       "States": [
         {
           "Image": "imgs/actions/usage",
@@ -169,8 +171,35 @@
     },
     {
       "Controllers": ["Keypad"],
+      "Icon": "imgs/actions/usage",
+      "Name": "Codex Left",
+      "States": [
+        {
+          "Image": "imgs/actions/usage",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Display Codex weekly capacity. Press to switch between capacity left and resets available.",
+      "UUID": "com.todd.streamdeckcodex.codex-weekly"
+    },
+    {
+      "Controllers": ["Keypad"],
+      "Icon": "imgs/actions/usage",
+      "Name": "Claude Left",
+      "States": [
+        {
+          "Image": "imgs/actions/usage",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Display the quota currently exposed by Claude Code, with its period and bucket. Press to cycle allowance, weekly resets, and Fable resets. Open Claude Settings > Usage to refresh reset counts. Background readings are marked cached; removed quotas show no data.",
+      "UUID": "com.todd.streamdeckcodex.claude-weekly"
+    },
+    {
+      "Controllers": ["Keypad"],
       "Icon": "imgs/actions/context",
       "Name": "Live Context",
+      "PropertyInspectorPath": "ui/inspector.html",
       "States": [
         {
           "Image": "imgs/actions/usage",
@@ -179,6 +208,71 @@
       ],
       "Tooltip": "Display context left for the verified active session.",
       "UUID": "com.todd.streamdeckcodex.context"
+    },
+    {
+      "Controllers": ["Keypad"],
+      "Icon": "imgs/actions/context",
+      "Name": "Codex Context",
+      "States": [
+        {
+          "Image": "imgs/actions/context",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Display context left for the focused Codex task. Press to switch to token counts.",
+      "UUID": "com.todd.streamdeckcodex.codex-context"
+    },
+    {
+      "Controllers": ["Keypad"],
+      "Icon": "imgs/actions/context",
+      "Name": "Claude Context",
+      "States": [
+        {
+          "Image": "imgs/actions/context",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Display the last context reading from the most recently verified Claude Code session. Press to refresh.",
+      "UUID": "com.todd.streamdeckcodex.claude-context"
+    },
+    {
+      "Controllers": ["Keypad"],
+      "Icon": "imgs/actions/usage",
+      "Name": "Antigravity Left",
+      "States": [
+        {
+          "Image": "imgs/actions/usage",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Display the quota Antigravity reports for each model group. Press to step through the weekly and five-hour limits.",
+      "UUID": "com.todd.streamdeckcodex.antigravity-usage"
+    },
+    {
+      "Controllers": ["Keypad"],
+      "Icon": "imgs/actions/context",
+      "Name": "Antigravity Context",
+      "States": [
+        {
+          "Image": "imgs/actions/context",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Display context left for the Antigravity conversation viewed most recently. Press to refresh.",
+      "UUID": "com.todd.streamdeckcodex.antigravity-context"
+    },
+    {
+      "Controllers": ["Keypad"],
+      "Icon": "imgs/actions/command",
+      "Name": "Antigravity Permissions",
+      "States": [
+        {
+          "Image": "imgs/actions/command",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Cycle Antigravity's global permission preset: Review, Default, Turbo.",
+      "UUID": "com.todd.streamdeckcodex.antigravity-permissions"
     },
     {
       "Controllers": ["Keypad"],
@@ -293,5 +387,5 @@
   "SupportURL": "https://github.com/twidtwid/streamdeckcodex/issues",
   "URL": "https://github.com/twidtwid/streamdeckcodex",
   "UUID": "com.todd.streamdeckcodex",
-  "Version": "0.3.0.2"
+  "Version": "0.3.0.3"
 }

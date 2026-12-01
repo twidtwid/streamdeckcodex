@@ -34,7 +34,7 @@ export class ContextAction extends SingletonAction {
     );
   }
 
-  private async draw(actionInstance: Action): Promise<void> {
+  private async draw(actionInstance: Action<{}>): Promise<void> {
     if (!actionInstance.isKey()) return;
     await renderKey(
       actionInstance,

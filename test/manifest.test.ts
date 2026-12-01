@@ -91,7 +91,11 @@ describe("Stream Deck manifest", () => {
         "com.todd.streamdeckcodex.reasoning",
         "com.todd.streamdeckcodex.agent-navigator",
         "com.todd.streamdeckcodex.usage",
+        "com.todd.streamdeckcodex.codex-weekly",
+        "com.todd.streamdeckcodex.claude-weekly",
         "com.todd.streamdeckcodex.context",
+        "com.todd.streamdeckcodex.codex-context",
+        "com.todd.streamdeckcodex.claude-context",
         "com.todd.streamdeckcodex.health",
       ]),
     );
