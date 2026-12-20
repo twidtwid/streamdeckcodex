@@ -82,7 +82,7 @@
     "@elgato/streamdeck": "3.0.7"
   },
   "devDependencies": {
-    "@elgato/cli": "1.10.6",
+    "@elgato/cli": "1.10.7",
     "@types/node": "26.6.11",
     "esbuild": "0.28.2",
     "lucide-static": "1.85.0",
