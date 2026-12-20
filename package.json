@@ -87,7 +87,7 @@
     "esbuild": "0.28.2",
     "lucide-static": "1.85.0",
     "opentype.js": "2.0.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.3",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
     "ws": "8.23.1"
