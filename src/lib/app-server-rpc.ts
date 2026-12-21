@@ -11,6 +11,34 @@ import {
 
 type JsonObject = Record<string, unknown>;
 
+/** A failure category that is safe to log: never stdout, stderr or params. */
+export type AppServerFailureClass =
+  | `exit:${number}`
+  | `signal:${string}`
+  | `spawn:${string}`
+  | `rpc:${string}`
+  | "timeout"
+  | "closed"
+  | "protocol";
+
+export class AppServerError extends Error {
+  constructor(
+    message: string,
+    readonly failureClass: AppServerFailureClass,
+  ) {
+    super(message);
+    this.name = "AppServerError";
+  }
+}
+
+export function appServerFailureClass(error: unknown): AppServerFailureClass {
+  if (error instanceof AppServerError) return error.failureClass;
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^E[A-Z0-9]+$/.test(code))
+    return `spawn:${code}`;
+  return "protocol";
+}
+
 interface RpcResponse {
   id?: number;
   result?: unknown;
@@ -71,14 +99,15 @@ export class AppServerRpcClient {
     this.#child.stderr?.on("data", (chunk: string) =>
       this.#stderr.append(chunk),
     );
-    this.#child.stdin?.on("error", (error) => this.#abort(error));
-    this.#child.once("error", (error) => this.#abort(error));
+    this.#child.stdin?.on("error", (error) => this.#abort(spawnError(error)));
+    this.#child.once("error", (error) => this.#abort(spawnError(error)));
     this.#child.once("exit", (code, signal) => {
       if (this.#closed && this.#pending.size === 0) return;
       const detail = this.#stderr.text().trim();
       this.#abort(
-        new Error(
+        new AppServerError(
           `Codex app server exited with ${code ?? signal ?? "unknown"}${detail ? `: ${detail}` : ""}`,
+          code !== null ? `exit:${code}` : `signal:${signal ?? "unknown"}`,
         ),
       );
     });
@@ -91,14 +120,20 @@ export class AppServerRpcClient {
   ): Promise<unknown> {
     if (this.#closed) {
       return Promise.reject(
-        this.#failure ?? new Error("Codex app server is closed"),
+        this.#failure ??
+          new AppServerError("Codex app server is closed", "closed"),
       );
     }
     const id = this.#nextId++;
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.#pending.delete(id);
-        reject(new Error(`Codex app server timed out during ${method}`));
+        reject(
+          new AppServerError(
+            `Codex app server timed out during ${method}`,
+            "timeout",
+          ),
+        );
       }, timeoutMs);
       timeout.unref();
       this.#pending.set(id, { method, resolve, reject, timeout });
@@ -151,8 +186,9 @@ export class AppServerRpcClient {
     this.#pending.delete(response.id);
     if (response.error !== undefined) {
       request.reject(
-        new Error(
+        new AppServerError(
           `Codex app server rejected ${request.method}: ${JSON.stringify(response.error)}`,
+          `rpc:${rpcErrorCode(response.error)}`,
         ),
       );
     } else {
@@ -179,4 +215,21 @@ export class AppServerRpcClient {
     this.#termination ??= terminateAndReap(this.#child);
     return this.#termination;
   }
+}
+
+function spawnError(error: Error): Error {
+  const code = (error as { code?: unknown }).code;
+  return new AppServerError(
+    error.message,
+    typeof code === "string" && /^E[A-Z0-9]+$/.test(code)
+      ? `spawn:${code}`
+      : "protocol",
+  );
+}
+
+function rpcErrorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "number" && Number.isInteger(code)
+    ? String(code)
+    : "unknown";
 }
