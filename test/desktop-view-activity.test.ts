@@ -167,6 +167,22 @@ describe("current Desktop route sync", () => {
       expect(native(sync(prefix) + route(b, "2")).model).toBeUndefined();
     },
   );
+  it("accepts a slow desktop startup with a later route but rejects a prior process", () => {
+    const read = (launch: string) =>
+      JSON.parse(
+        execFileSync(
+          resolve("com.todd.streamdeckcodex.sdPlugin/bin/codex-ui-control"),
+          [
+            "--activity-fixture",
+            Buffer.from(startup + route(a)).toString("base64"),
+            launch,
+          ],
+          { encoding: "utf8" },
+        ),
+      );
+    expect(read("2026-11-14T16:59:42.000Z").model).toBe(a);
+    expect(read("2026-11-14T17:01:42.000Z").model).toBeUndefined();
+  });
   it("proves a native owner sync after rotation only within the current launch", () => {
     const read = (launched: string) =>
       JSON.parse(

@@ -250,12 +250,14 @@ export function commandKeySvg(
   </svg>`;
 }
 
-export type ApprovalDisplayMode = CodexApprovalMode | AvailabilityReason;
+export type ApprovalDisplayMode =
+  CodexApprovalMode | AvailabilityReason | "cycle";
 
 const APPROVAL_VISUALS: Record<
   ApprovalDisplayMode,
   { accent: string; label: string }
 > = {
+  cycle: { accent: "#79C0FF", label: "Cycle" },
   ask: { accent: "#79C0FF", label: "Ask" },
   approve: { accent: "#7EE787", label: "Approve" },
   yolo: { accent: "#FFD166", label: "YOLO" },
@@ -396,7 +398,12 @@ export function usageKeySvg(
   snapshot: UsageSnapshot | undefined,
   mode: "weekly" | "resets" = "weekly",
   now = Date.now(),
-  labels: { heading?: string; footer?: string; accent?: string } = {},
+  labels: {
+    heading?: string;
+    footer?: string;
+    accent?: string;
+    resetPrefix?: string;
+  } = {},
 ): string {
   const used = Math.round(snapshot?.usedPercent ?? 0);
   const remaining = Math.max(0, 100 - used);
@@ -438,7 +445,7 @@ export function usageKeySvg(
       : mode === "resets"
         ? "AVAILABLE"
         : snapshot && resetMs !== undefined
-          ? `RESET ${reset}`
+          ? `${labels.resetPrefix ?? "RESET"} ${reset}`
           : "");
   const valueSize = mainValue === "NO DATA" ? 22 : 40;
   const barWidth =

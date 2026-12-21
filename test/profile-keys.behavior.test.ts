@@ -392,6 +392,24 @@ describe("executable 50-key profile contract", () => {
     ).toHaveLength(1);
   });
 
+  it("refuses a second switch while a permission menu transaction is in flight", async () => {
+    const first = new FakeStreamDeckAction({});
+    const second = new FakeStreamDeckAction({});
+    const action = new ApprovalModeAction();
+    const attempts = [first, second].map((key) =>
+      action.onKeyDown(keyDown(key) as never),
+    );
+    await Promise.all(attempts);
+    expect(harness.store.cycleLiveComposerApprovalMode).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(second.calls.map((c) => c.method)).toContain("showAlert");
+    await action.onKeyDown(keyDown(second) as never);
+    expect(harness.store.cycleLiveComposerApprovalMode).toHaveBeenCalledTimes(
+      2,
+    );
+  });
+
   it("records an exact success boundary call and success feedback", async () => {
     const row = PROFILE_KEY_CONTRACT.find(
       (candidate) => candidate.behavior === "approval",

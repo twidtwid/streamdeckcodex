@@ -255,6 +255,7 @@ do {
                 model: nil,
                 effort: nil,
                 approvalMode: observation.approvalMode,
+                approvalMenuOnly: compactPermissionButton(transaction.snapshot) != nil,
                 contextUsedPercent: observation.contextUsedPercent,
                 pendingInput: observation.pending,
                 draftEmpty: composerCandidates(in: transaction.snapshot).first.map {
@@ -462,26 +463,34 @@ do {
             appElement: appElement,
             activate: true
         )
-        dismissOpenMenus()
-        let operationSnapshot = captureAXSnapshot(transaction.window)
-        let (current, offered) = try offeredApprovalModes(
-            appElement: transaction.window,
-            initial: operationSnapshot
-        )
-        guard let requestedMode = nextOfferedApprovalMode(
-            current: current,
-            offered: offered
-        ) else {
-            throw ControlError.failed(
-                "Codex offers no other approval mode to cycle to.",
-                "UNAVAILABLE"
+        let compact = compactPermissionButton(transaction.snapshot)
+        let mode: String
+        if let compact {
+            mode = try cycleCompactApproval(compact, window: transaction.window, app: app) {
+                _ = try verifyTarget(app, appElement: appElement, witness: target.witness, window: target.window)
+            }
+        } else {
+            dismissOpenMenus()
+            let operationSnapshot = captureAXSnapshot(transaction.window)
+            let (current, offered) = try offeredApprovalModes(
+                appElement: transaction.window,
+                initial: operationSnapshot
+            )
+            guard let requestedMode = nextOfferedApprovalMode(
+                current: current,
+                offered: offered
+            ) else {
+                throw ControlError.failed(
+                    "Codex offers no other approval mode to cycle to.",
+                    "UNAVAILABLE"
+                )
+            }
+            mode = try applyApprovalMode(
+                requestedMode,
+                appElement: transaction.window,
+                initial: captureAXSnapshot(transaction.window)
             )
         }
-        let mode = try applyApprovalMode(
-            requestedMode,
-            appElement: transaction.window,
-            initial: captureAXSnapshot(transaction.window)
-        )
         try recordTransactionOperation(&transaction)
         try postflightTargetTransaction(
             &transaction,
@@ -492,10 +501,11 @@ do {
             ControlResult(
                 ok: true,
                 action: action,
-                requested: requestedMode,
+                requested: mode,
                 model: nil,
                 effort: nil,
                 approvalMode: mode,
+                approvalMenuOnly: compact != nil,
                 conversationId: target.witness.conversationId,
                 rendererWindowId: target.witness.rendererWindowId,
                 message: "The focused Codex composer cycled to \(mode) approval mode."

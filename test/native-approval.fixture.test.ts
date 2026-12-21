@@ -33,6 +33,26 @@ function composerFixture(scenario: string): {
 }
 
 describe("native approval-mode fixtures", () => {
+  it.each(["ask", "approve", "yolo"])(
+    "reads the only marked item for icon-only %s",
+    (mode) => {
+      expect(composerFixture("menu-" + mode)).toMatchObject({
+        ok: true,
+        approvalMode: mode,
+      });
+    },
+  );
+  it.each(["none", "duplicate", "unrelated", "hidden"])(
+    "fails closed for a %s selection",
+    (scenario) => {
+      expect(composerFixture("menu-" + scenario).ok).toBe(false);
+    },
+  );
+  it("admits only an image-only companion window alongside the focused composer", () => {
+    expect(composerFixture("window-companion").ok).toBe(true);
+    for (const kind of ["other", "empty", "textfield", "button"])
+      expect(composerFixture("window-" + kind).ok).toBe(false);
+  });
   it.each([
     ["ask", "ask"],
     ["approve", "approve"],

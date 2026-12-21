@@ -13,6 +13,7 @@ struct ControlResult: Codable {
     var mode: String? = nil
     var active: Bool? = nil
     var approvalMode: String? = nil
+    var approvalMenuOnly: Bool? = nil
     var contextUsedPercent: Double? = nil
     var pendingInput: Bool? = nil
     var draftEmpty: Bool? = nil

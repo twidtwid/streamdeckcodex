@@ -702,30 +702,34 @@ export class ProviderAction extends SingletonAction<any> {
         return;
       }
       const current = active ? claudeUsage(observation) : undefined;
-      const cached = current ?? lastClaudeWeekly;
+      const reading = current ?? lastClaudeWeekly;
+      const now = Date.now();
+      const cached =
+        reading?.resetsAt && reading.resetsAt * 1000 <= now
+          ? undefined
+          : reading;
       if (entry.action.isKey()) {
         await renderKey(
           entry.action,
           svgDataUrl(
-            usageKeySvg(
-              cached
-                ? {
-                    usedPercent: cached.usedPercent,
-                    observedAt: cached.observedAt,
-                  }
-                : undefined,
-              "weekly",
-              Date.now(),
-              {
-                heading: "CLAUDE LEFT",
-                footer: current
-                  ? claudeUsageLabel(current).toUpperCase()
-                  : cached
-                    ? "CACHED"
-                    : "NOT EXPOSED",
-                accent: "#E7A589",
-              },
-            ),
+            usageKeySvg(cached, "weekly", now, {
+              heading: "CLAUDE LEFT",
+              ...(!cached
+                ? { footer: "NOT EXPOSED" }
+                : cached.resetsAt
+                  ? {
+                      resetPrefix:
+                        !current && now - cached.observedAt > 3_600_000
+                          ? "CACHED"
+                          : "RESET",
+                    }
+                  : {
+                      footer: current
+                        ? claudeUsageLabel(cached).toUpperCase()
+                        : "CACHED",
+                    }),
+              accent: "#E7A589",
+            }),
           ),
         );
       }
@@ -813,7 +817,13 @@ export class ProviderAction extends SingletonAction<any> {
         label = "CACHED";
         detail = lastClaudePermission.mode;
       } else
-        detail = entry.error ?? state ?? observation.permission ?? "NO DATA";
+        detail =
+          entry.error ??
+          state ??
+          observation.permission ??
+          (observation.capabilities?.includes("permission-cycle")
+            ? "Cycle"
+            : "NO DATA");
     }
     if (kind === "usage") {
       const usage = claudeUsage(observation);

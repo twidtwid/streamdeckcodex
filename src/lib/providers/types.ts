@@ -48,6 +48,7 @@ export interface ProviderObservation {
   weeklyBucket?: string;
   usageUsedPercent?: number;
   usagePeriod?: string;
+  usageResetLabel?: string;
   usageBucket?: string;
   usageAvailability?: "ready" | "unavailable";
   contextUsedTokens?: number;

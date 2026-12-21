@@ -19,11 +19,17 @@ type ApprovalSettings = { mode?: CodexApprovalMode };
 
 @action({ UUID: "com.todd.streamdeckcodex.approval-mode" })
 export class ApprovalModeAction extends SingletonAction<ApprovalSettings> {
+  #switching = false;
+
   async onWillAppear(event: WillAppearEvent<ApprovalSettings>): Promise<void> {
     await this.drawLive(event.action);
   }
 
   async onKeyDown(event: KeyDownEvent<ApprovalSettings>): Promise<void> {
+    // Multiple physical keys can target the same app menu. Never queue a
+    // second mode change behind an in-flight press.
+    if (this.#switching) return event.action.showAlert();
+    this.#switching = true;
     try {
       if (!codexStore.desktopThreadId())
         throw new Error("No focused Codex task is available.");
@@ -38,6 +44,8 @@ export class ApprovalModeAction extends SingletonAction<ApprovalSettings> {
       streamDeck.logger.error("Permission mode cycle failed", error);
       await this.draw(event.action, availabilityReasonFromError(error));
       await event.action.showAlert();
+    } finally {
+      this.#switching = false;
     }
   }
 

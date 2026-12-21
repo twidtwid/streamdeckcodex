@@ -5,6 +5,33 @@ export interface ClaudeUsage {
   period: string;
   bucket?: string;
   observedAt: number;
+  resetsAt?: number;
+}
+
+// Claude displays a weekday in the desktop's local time. Anchor it to the
+// original observation so a background redraw cannot roll it forward a week.
+export function weeklyReset(
+  label: string | undefined,
+  observedAt: number,
+): number | undefined {
+  const match =
+    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (0?[1-9]|1[0-2]):([0-5]\d) (AM|PM)$/.exec(
+      label ?? "",
+    );
+  if (!match || !Number.isFinite(observedAt)) return undefined;
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(
+    match[1]!,
+  );
+  const reset = new Date(observedAt);
+  reset.setDate(reset.getDate() + ((day - reset.getDay() + 7) % 7));
+  reset.setHours(
+    (Number(match[2]) % 12) + (match[4] === "PM" ? 12 : 0),
+    Number(match[3]),
+    0,
+    0,
+  );
+  if (reset.getTime() <= observedAt) reset.setDate(reset.getDate() + 7);
+  return reset.getTime() / 1000;
 }
 
 export function claudeUsage(
@@ -34,7 +61,12 @@ export function claudeUsage(
     !period
   )
     return undefined;
+  const resetsAt =
+    period === "Weekly"
+      ? weeklyReset(observation.usageResetLabel, observation.observedAt)
+      : undefined;
   return {
+    ...(resetsAt ? { resetsAt } : {}),
     usedPercent,
     period,
     observedAt: observation.observedAt,

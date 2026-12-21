@@ -741,6 +741,80 @@ func readApprovalMode(_ appElement: AXUIElement) throws -> String {
 /// Open the permission menu and report which canonical modes Codex offers.
 /// Current builds offer Ask, Approve, and Full Access; "custom" appears only
 /// when a chat has one configured, so the cycle must follow the live menu.
+// Compact composers expose a generic popup. A background poll must never
+// open it. Only an explicit key press inspects the menu and its checkmark.
+func compactPermissionButton(_ snapshot: AXSnapshot) -> ElementInfo? {
+    let q = snapshot.query
+    guard let composer = uniqueComposerIndex(in: q),
+          permissionControlIndex(composerIndex: composer, query: q) == nil,
+          let index = controlIndex(inComposerRegion: composer, query: q, roles: ["AXPopUpButton"],
+                                   predicate: { $0 == "Change permissions" }) else { return nil }
+    return snapshot.elements[index]
+}
+
+struct CompactApprovalMenu {
+    let current: String
+    let choices: [String: ElementInfo]
+}
+
+func compactApprovalMenu(_ snapshot: AXSnapshot) -> CompactApprovalMenu? {
+    let nodes = snapshot.elements
+    var choices = [String: ElementInfo]()
+    var current: String?
+    let rows = nodes.indices.filter { nodes[$0].role == "AXMenuItem" && !nodes[$0].hidden }
+    guard rows.count == 3, let first = rows.first, let parent = nodes[first].parentIndex else { return nil }
+    for index in rows {
+        let node = nodes[index]
+        guard node.enabled, node.parentIndex == parent,
+              let mode = approvalMode(from: snapshot.query.descendantText[index]),
+              ["ask","approve","yolo"].contains(mode), choices[mode] == nil else { return nil }
+        choices[mode] = node
+        let marks = nodes.indices.filter {
+            nodes[$0].role == "AXImage" && !nodes[$0].hidden && snapshot.query.isDescendant($0, of: index)
+        }
+        if !marks.isEmpty {
+            guard marks.count == 1, current == nil else { return nil }
+            current = mode
+        }
+    }
+    guard let current else { return nil }
+    return CompactApprovalMenu(current: current, choices: choices)
+}
+
+func cycleCompactApproval(_ button: ElementInfo, window: AXUIElement,
+                          app: NSRunningApplication, verify: () throws -> Void) throws -> String {
+    func snapshot() -> AXSnapshot {
+        captureAXSnapshot(window, maximumDepth: maximumCodexWindowTraversalDepth)
+    }
+    func open(_ control: ElementInfo) throws -> CompactApprovalMenu {
+        try verify()
+        try pressAccessibilityControl(control.element)
+        guard let menu = waitUntil(timeout: 1.6, operation: { compactApprovalMenu(snapshot()) }) else {
+            throw ControlError.failed("No unique checked permission row", "UNAVAILABLE")
+        }
+        return menu
+    }
+    defer {
+        if isCodexFrontmost(app), compactApprovalMenu(snapshot()) != nil { claudeKey(53, app: app) }
+    }
+    let before = try open(button)
+    guard let next = nextOfferedApprovalMode(current: before.current, offered: Array(before.choices.keys)),
+          let item = before.choices[next] else { throw ControlError.failed("No next permission", "UNAVAILABLE") }
+    try verify()
+    try pressAccessibilityControl(item.element)
+    guard let after = waitUntil(timeout: 3, operation: { () -> AXSnapshot? in
+        let current = snapshot()
+        guard !current.elements.contains(where: { !$0.hidden && $0.role == "AXMenuItem" }),
+              fullAccessConfirmationButton(in: current) == nil else { return nil }
+        return current
+    }) else { throw ControlError.failed("Check the permission confirmation in Codex", "UNCHANGED") }
+    if (try? readApprovalMode(in: after)) == next { return next }
+    guard let popup = compactPermissionButton(after), try open(popup).current == next else {
+        throw ControlError.failed("Permission change not confirmed", "UNCHANGED")
+    }
+    return next
+}
+
 func offeredApprovalModes(
     appElement: AXUIElement,
     initial: AXSnapshot
