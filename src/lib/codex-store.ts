@@ -421,7 +421,8 @@ export class CodexStore {
   #usageCache:
     | { at: number; snapshot?: UsageSnapshot; reason?: AvailabilityReason }
     | undefined;
-  readonly #usageFailures = new Set<string>();
+  /** One warning per reason per outage. Bounded by the reason union. */
+  readonly #usageFailures = new Set<AvailabilityReason>();
   #usagePromise: Promise<UsageSnapshot | undefined> | undefined;
   readonly #usageFetcher: () => Promise<UsageSnapshot>;
   #contextCache:
@@ -1032,13 +1033,10 @@ export class CodexStore {
         this.#usageFailures.clear();
       } catch (error) {
         reason = availabilityReasonFromError(error);
-        // RPC messages can include private server output. Only log the category.
-        const signature =
-          error instanceof Error
-            ? error.name + ":" + error.message
-            : String(error);
-        if (warn && !this.#usageFailures.has(signature)) {
-          this.#usageFailures.add(signature);
+        // RPC messages can include private server output and vary per call
+        // (timings, PIDs). Key on the category only, so an outage warns once.
+        if (warn && !this.#usageFailures.has(reason)) {
+          this.#usageFailures.add(reason);
           warn("Codex account usage refresh failed (" + reason + ")");
         }
         try {

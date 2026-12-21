@@ -95,7 +95,7 @@ describe("usage refresh off the tick", () => {
       store.close();
     }
   });
-  it("warns once per failure signature, redacts details and resets after recovery", async () => {
+  it("warns once per failure reason, redacts details and resets after recovery", async () => {
     const warn = vi.fn();
     const clock = vi.spyOn(Date, "now");
     let now = Date.now();
@@ -116,6 +116,33 @@ describe("usage refresh off the tick", () => {
       expect(JSON.stringify(warn.mock.calls)).not.toContain("private data");
       expect(usageKeySvg(store.usageSnapshotCached())).toContain(
         ">CACHED</text>",
+      );
+    } finally {
+      clock.mockRestore();
+      store.close();
+    }
+  });
+  it("warns once per failure reason even when the RPC text varies", async () => {
+    const warn = vi.fn();
+    const clock = vi.spyOn(Date, "now");
+    let now = Date.now();
+    const fetcher = vi.fn<() => Promise<UsageSnapshot>>();
+    for (let i = 0; i < 20; i++)
+      fetcher.mockRejectedValueOnce(
+        new Error(
+          `request ${i} timed out after ${1000 + i} ms (pid ${4000 + i})`,
+        ),
+      );
+    const store = storeWith(fetcher);
+    try {
+      for (let i = 0; i < 20; i++) {
+        clock.mockReturnValue((now += 30001));
+        await store.usageSnapshot(warn);
+      }
+      expect(fetcher).toHaveBeenCalledTimes(20);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        "Codex account usage refresh failed (timeout)",
       );
     } finally {
       clock.mockRestore();

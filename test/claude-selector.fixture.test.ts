@@ -1,4 +1,12 @@
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  appendFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -533,6 +541,50 @@ describe("current Claude Desktop", () => {
         choices: "Auto|Manual|Plan",
       }).model,
     ).toBe("Manual");
+  });
+  it("caches the local transcript result until its path, inode, size or mtime changes", () => {
+    const home = mkdtempSync(join(tmpdir(), "claude-context-cache-"));
+    const cli = "33333333-2222-4333-a444-555555555555";
+    const sessions = join(
+      home,
+      "Library/Application Support/Claude/claude-code-sessions/account/project",
+    );
+    const project = join(home, ".claude/projects/example");
+    mkdirSync(project, { recursive: true });
+    mkdirSync(sessions, { recursive: true });
+    writeFileSync(
+      join(sessions, id + ".json"),
+      JSON.stringify({ sessionId: id, cliSessionId: cli, cwd: "/example" }),
+    );
+    const row = (input: number) =>
+      JSON.stringify({
+        type: "assistant",
+        sessionId: cli,
+        message: { usage: { input_tokens: input, output_tokens: 0 } },
+      }) + "\n";
+    const read = () => {
+      const reply = fixture({ kind: "local-context", home, session: id });
+      return [reply.providerState?.contextUsedTokens, reply.effort];
+    };
+    const path = join(project, cli + ".jsonl");
+    writeFileSync(path, row(1200));
+    expect(read()).toEqual([1200, "read"]);
+    expect(read()).toEqual([1200, "cache"]);
+    expect(read()).toEqual([1200, "cache"]);
+    appendFileSync(path, row(1500));
+    expect(read()).toEqual([1500, "read"]);
+    expect(read()).toEqual([1500, "cache"]);
+    // Same size, new mtime: the cache must not answer.
+    writeFileSync(path, row(1700));
+    utimesSync(path, new Date(), new Date(Date.now() + 5000));
+    expect(read()).toEqual([1700, "read"]);
+    // A symlink swapped in at the cached path is never trusted.
+    const real = join(home, "elsewhere.jsonl");
+    writeFileSync(real, row(9999));
+    rmSync(path);
+    symlinkSync(real, path);
+    expect(read()[0]).toBeUndefined();
+    expect(read()[1]).not.toBe("cache");
   });
   it("selects only the exact local CLI transcript and latest complete assistant usage", () => {
     const home = mkdtempSync(join(tmpdir(), "claude-context-"));

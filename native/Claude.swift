@@ -194,9 +194,51 @@ private struct ClaudeAssistantUsage: Decodable {
     let message: Message
 }
 
+// The helper is spawned per refresh, so remember the last verified result on
+// disk. A hit needs the same session, path, inode, size and mtime, and the path
+// must still be a regular file (not a symlink) under the projects root.
+private struct ClaudeLocalContextCache: Codable {
+    let session: String
+    let path: String
+    let inode: UInt64
+    let size: UInt64
+    let modified: Double
+    let tokens: Int?
+}
+private(set) var claudeLocalContextLastSource = "none"
+
+private func claudeLocalFileStamp(_ file: URL) -> (inode: UInt64, size: UInt64, modified: Double)? {
+    guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]),
+          values.isRegularFile == true, values.isSymbolicLink == false,
+          let size = values.fileSize, let modified = values.contentModificationDate,
+          let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+          let inode = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value else { return nil }
+    return (inode, UInt64(size), modified.timeIntervalSince1970)
+}
+
+private func claudeLocalContextCacheURL(_ home: URL) -> URL {
+    home.appendingPathComponent("Library/Caches/com.todd.streamdeckcodex/claude-local-context.json")
+}
+
 func claudeLocalContext(_ row: ClaudeMetadata, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Int? {
+    claudeLocalContextLastSource = "none"
     guard row.environment == "local", let id = row.cliSessionId, UUID(uuidString: id) != nil else { return nil }
     let root = home.appendingPathComponent(".claude/projects")
+    let cacheURL = claudeLocalContextCacheURL(home)
+    if let data = try? Data(contentsOf: cacheURL), data.count <= 4096,
+       let cached = try? JSONDecoder().decode(ClaudeLocalContextCache.self, from: data),
+       cached.session == id {
+        let file = URL(fileURLWithPath: cached.path)
+        if file.lastPathComponent == id + ".jsonl",
+           file.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path,
+           let project = try? file.deletingLastPathComponent().resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+           project.isDirectory == true, project.isSymbolicLink == false,
+           let stamp = claudeLocalFileStamp(file),
+           stamp.inode == cached.inode, stamp.size == cached.size, stamp.modified == cached.modified {
+            claudeLocalContextLastSource = "cache"
+            return cached.tokens
+        }
+    }
     let manager = FileManager.default
     guard let projects = try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
           projects.count <= 4096 else { return nil }
@@ -211,8 +253,25 @@ func claudeLocalContext(_ row: ClaudeMetadata, home: URL = FileManager.default.h
               attributes.isRegularFile == true, attributes.isSymbolicLink == false else { return nil }
         match = file
     }
-    guard let match, let handle = try? FileHandle(forReadingFrom: match) else { return nil }
+    guard let match, let before = claudeLocalFileStamp(match),
+          let handle = try? FileHandle(forReadingFrom: match) else { return nil }
     defer { try? handle.close() }
+    claudeLocalContextLastSource = "read"
+    let tokens = claudeLocalContextTail(handle, session: id)
+    // Cache only when the file did not change while it was read.
+    if let after = claudeLocalFileStamp(match), after == before {
+        let entry = ClaudeLocalContextCache(session: id, path: match.path, inode: before.inode,
+                                            size: before.size, modified: before.modified, tokens: tokens)
+        if let data = try? JSONEncoder().encode(entry) {
+            try? manager.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                         attributes: [.posixPermissions: 0o700])
+            try? data.write(to: cacheURL, options: .atomic)
+        }
+    }
+    return tokens
+}
+
+private func claudeLocalContextTail(_ handle: FileHandle, session id: String) -> Int? {
     let limit = 1024 * 1024
     guard let size = try? handle.seekToEnd() else { return nil }
     let offset = size > limit ? size - UInt64(limit) : 0
@@ -1186,7 +1245,7 @@ func runProviderAction(_ action: String, requested: String?) {
             let matches = claudeMetadata(home: home).filter { $0.aliases.contains(session) }
             var state = ProviderState()
             if matches.count == 1 { state.contextUsedTokens = claudeLocalContext(matches[0], home: home) }
-            emit(ControlResult(providerState: state, ok: true, action: action, requested: nil, model: nil, effort: nil, message: "Local context fixture"), exitCode: 0)
+            emit(ControlResult(providerState: state, ok: true, action: action, requested: nil, model: nil, effort: claudeLocalContextLastSource, message: "Local context fixture"), exitCode: 0)
         }
         if fixture["kind"] == "context-card" {
             func node(_ role: String, _ title: String, _ parent: Int?, hidden: Bool = false) -> ElementInfo {
