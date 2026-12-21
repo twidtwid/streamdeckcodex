@@ -38,14 +38,29 @@ let lastClaudeWeekly: ClaudeUsage | undefined;
 let resetAccountId: string | undefined;
 let lastClaudeResets:
   { weekly: number; fable: number; observedAt: number } | undefined;
-let lastClaudeContext:
-  | {
-      usedPercent: number;
-      observedAt: number;
-      targetKey: string;
-      sessionId: string;
-    }
-  | undefined;
+let lastClaudePermission: { targetKey: string; mode: string } | undefined;
+function claudeContext(value: ProviderObservation) {
+  if (
+    value.foreground !== "claude" ||
+    !value.target ||
+    !freshObservation(value) ||
+    value.contextAvailability === "empty"
+  )
+    return undefined;
+  if (
+    value.contextUsedPercent === undefined &&
+    value.contextUsedTokens === undefined
+  )
+    return undefined;
+  return {
+    usedPercent: value.contextUsedPercent,
+    usedTokens: value.contextUsedTokens,
+    observedAt: value.observedAt,
+    targetKey: targetKey(value.target),
+    sessionId: value.target.sessionId,
+  };
+}
+let lastClaudeContext: ReturnType<typeof claudeContext>;
 let observationRevision = 0;
 let tail: Promise<unknown> = Promise.resolve();
 /** All menu transactions and refreshes share one queue; no overlapping menus. */
@@ -53,6 +68,20 @@ export function serializeProviders<T>(work: () => Promise<T>): Promise<T> {
   const next = tail.then(work, work);
   tail = next.catch(() => undefined);
   return next;
+}
+// Display-only cache. Menu operations always require a fresh foreground target.
+function rememberClaudePermission(): void {
+  if (observation.foreground !== "claude") return;
+  const key = targetKey(observation.target);
+  if (!key || key !== lastClaudePermission?.targetKey)
+    lastClaudePermission = undefined;
+  if (
+    key &&
+    observation.permission &&
+    freshObservation(observation) &&
+    !observation.reason
+  )
+    lastClaudePermission = { targetKey: key, mode: observation.permission };
 }
 function rememberNonPlanMode(): void {
   if (
@@ -72,6 +101,7 @@ export async function observeProviders(): Promise<void> {
       lastClaudeResets = undefined;
       lastClaudeWeekly = undefined;
       lastClaudeContext = undefined;
+      lastClaudePermission = undefined;
       resetAccountId = observation.claudeAccountId;
     }
     if (
@@ -111,15 +141,9 @@ export async function observeProviders(): Promise<void> {
       ) {
         lastClaudeContext = undefined;
       }
-      if (typeof observation.contextUsedPercent === "number") {
-        lastClaudeContext = {
-          usedPercent: observation.contextUsedPercent,
-          observedAt: observation.observedAt,
-          targetKey: currentTargetKey,
-          sessionId: observation.target.sessionId,
-        };
-      }
+      lastClaudeContext = claudeContext(observation) ?? lastClaudeContext;
     }
+    rememberClaudePermission();
     rememberNonPlanMode();
   } catch {
     observation = { observedAt: Date.now(), reason: "NO DATA" };
@@ -474,6 +498,7 @@ export class ProviderAction extends SingletonAction<any> {
       target: observation.target,
     });
     observation = reply;
+    rememberClaudePermission();
     return reply;
   }
   private async performCommand(
@@ -707,28 +732,18 @@ export class ProviderAction extends SingletonAction<any> {
       return;
     }
     if (kind === "claude-context") {
-      const activeContext =
-        observation.foreground === "claude" &&
-        observation.target &&
-        typeof observation.contextUsedPercent === "number"
-          ? {
-              usedPercent: observation.contextUsedPercent,
-              observedAt: observation.observedAt,
-              targetKey: targetKey(observation.target),
-              sessionId: observation.target.sessionId,
-            }
-          : undefined;
+      const activeContext = claudeContext(observation);
       const cached = activeContext ?? lastClaudeContext;
+      const tokens =
+        cached?.usedPercent === undefined ? cached?.usedTokens : undefined;
       if (entry.action.isKey()) {
         await renderKey(
           entry.action,
           svgDataUrl(
             contextKeySvg(
-              cached
+              cached?.usedPercent !== undefined
                 ? {
                     threadId: cached.sessionId,
-                    usedTokens: cached.usedPercent,
-                    maxTokens: 100,
                     remainingPercent: Math.round(100 - cached.usedPercent),
                     observedAt: cached.observedAt,
                   }
@@ -737,21 +752,27 @@ export class ProviderAction extends SingletonAction<any> {
               {
                 heading: "CLAUDE CONTEXT",
                 accent: "#E7A589",
+                ...(tokens === undefined ? {} : { usedTokens: tokens }),
                 unavailableValue:
                   active && observation.contextAvailability === "automatic"
                     ? "AUTO"
                     : "NO DATA",
                 footer:
-                  cached && (!activeContext || !active)
-                    ? "CACHED"
-                    : active && observation.contextAvailability === "automatic"
-                      ? "COMPACTION"
-                      : active && observation.contextAvailability === "empty"
-                        ? "EMPTY CHAT"
-                        : active &&
-                            observation.contextAvailability === "unavailable"
-                          ? "NOT EXPOSED"
-                          : "",
+                  tokens !== undefined
+                    ? activeContext && active
+                      ? "TOKENS USED"
+                      : "CACHED TOKENS"
+                    : cached && (!activeContext || !active)
+                      ? "CACHED"
+                      : active &&
+                          observation.contextAvailability === "automatic"
+                        ? "COMPACTION"
+                        : active && observation.contextAvailability === "empty"
+                          ? "EMPTY CHAT"
+                          : active &&
+                              observation.contextAvailability === "unavailable"
+                            ? "NOT EXPOSED"
+                            : "",
               },
             ),
           ),
@@ -782,7 +803,17 @@ export class ProviderAction extends SingletonAction<any> {
     if (kind === "approval-mode") {
       label = "Permissions";
       icon = "shield";
-      detail = entry.error ?? state ?? observation.permission ?? "NO DATA";
+      if (
+        entry.provider === "claude" &&
+        state === "BACKGROUND" &&
+        !observation.reason &&
+        !entry.error &&
+        lastClaudePermission
+      ) {
+        label = "CACHED";
+        detail = lastClaudePermission.mode;
+      } else
+        detail = entry.error ?? state ?? observation.permission ?? "NO DATA";
     }
     if (kind === "usage") {
       const usage = claudeUsage(observation);

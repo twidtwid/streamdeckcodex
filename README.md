@@ -71,8 +71,15 @@ quota reads the actual period and bucket exposed by Code; it does not imply an
 account-wide percentage. Last readings remain visible in the background with
 **CACHED** on Claude keys. An observed removal of a quota clears its old value.
 Codex retains the last known context for the exact chat and marks old readings CACHED.
-Keep Claude's Session Details visible for current Context-card readings; empty or
-unexposed data is never represented as zero. These gaps do not alter Codex controls.
+If the account refresh fails, Codex Left shows **CACHED** for up to one hour
+after the last reading and **STALE** afterward. Health reports the refresh error.
+When local token counts are missing or stale, Codex Context can use the focused
+composer's context indicator. That indicator supplies a percentage only.
+
+Claude Context uses the visible usage control or Context card first. For a verified
+local Code session, it can also show **TOKENS USED** from the last assistant turn.
+The local usage record omits the window size. A Claude Permissions key marked
+**CACHED** shows the last verified mode. Bring Claude to the foreground to change it.
 
 Anthropic removed the five-hour limit for verified Ultra accounts; weekly and Fable
 weekly limits remain. See [Ultra plan limits](https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan).
@@ -278,6 +285,8 @@ The plugin runs locally and:
 
 - opens Codex's local SQLite index read-only with `PRAGMA query_only`;
 - reads bounded tails of recent Codex rollout and desktop-log files;
+- matches Claude Desktop session metadata to the local CLI session ID and reads
+  up to 1 MiB from that transcript's tail when the UI lacks a context reading;
 - uses the Codex App's bundled local app-server for account limits and model
   metadata;
 - uses documented `codex://` links and user-authorized macOS UI automation;
@@ -361,10 +370,10 @@ Include the plugin build SHA printed by `npm run doctor -- --json`.
   is replaced.
 - Stream Deck preserves customized profiles during plugin upgrades; profiles
   do not auto-update in place.
-- Codex chats that run on another machine over SSH show no focus, context,
-  model, effort, or permissions: the companion reads Codex state stored on this
-  Mac, and a remote chat's transcript lives on the remote host. Account usage
-  still works.
+- The companion never fetches remote transcripts. For chats without a local
+  record, context and permissions depend on a supported Desktop route and
+  visible controls in a single focused window. Model and effort still require
+  local state. Account usage works independently.
 - Antigravity keys are not part of "Follow active app" or the bundled profiles;
   add them from the action list. With several Antigravity conversations open in
   one window, the Permissions key fails closed rather than guess.

@@ -53,6 +53,7 @@ export interface ModelSnapshot {
 }
 
 export interface UsageSnapshot {
+  cached?: boolean;
   usedPercent: number;
   observedAt: number;
   windowMinutes?: number;
@@ -63,8 +64,9 @@ export interface UsageSnapshot {
 export interface ContextSnapshot {
   cached?: boolean;
   threadId: string;
-  usedTokens: number;
-  maxTokens: number;
+  /** The Desktop AX meter exposes only a percentage. */
+  usedTokens?: number;
+  maxTokens?: number;
   remainingPercent: number;
   observedAt: number;
 }

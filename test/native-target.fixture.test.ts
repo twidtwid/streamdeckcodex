@@ -103,6 +103,26 @@ function evaluate(
 }
 
 describe("native exact-target fixture", () => {
+  it("never reuses an old renderer event after a sidebar route change without live AX proof", () => {
+    const id = "11111111-2222-4333-a444-555555555555";
+    const route =
+      "2026-07-26T04:03:00.000Z info [electron-message-handler] IAB_LIFECYCLE received browser sidebar owner sync conversationId=" +
+      id +
+      " originWebContentsId=1 ownerRoutePath=/c/" +
+      id +
+      " windowId=1";
+    expect(
+      evaluateMulti(
+        [
+          {
+            name: "main.log",
+            content: activity("task-a", "window") + "\n" + route + "\n",
+          },
+        ],
+        "task-a",
+      ),
+    ).toBe(1);
+  });
   it("arbitrates the newest focused-primary event globally across separate logs", () => {
     expect(
       evaluateMulti(

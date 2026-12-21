@@ -774,6 +774,19 @@ func fixtureComposerSnapshot(_ scenario: String) -> NeutralComposerSnapshot {
     let control = fixtureNode(kAXButtonRole as String, "Change permissions", CGRect(x: 300, y: 475, width: 180, height: 32))
     var nodes = [composer, control]
     switch scenario {
+    case "collapsed-context":
+        nodes = [
+            fixtureNode("AXTextArea", "", CGRect(x: 280, y: 520, width: 480, height: 19)),
+            fixtureNode("AXPopUpButton", "GPT-6 Astra Medium", CGRect(x: 280, y: 545, width: 180, height: 28)),
+            fixtureNode("AXButton", "Use Work settings", CGRect(x: 480, y: 545, width: 160, height: 28)),
+            fixtureNode("AXImage", "Context usage: 37%", CGRect(x: 650, y: 545, width: 20, height: 20)),
+        ]
+    case "context-image", "context-hidden", "context-duplicate", "context-transcript", "context-outside":
+        let frame = CGRect(x: 420, y: scenario == "context-outside" ? 100 : 568, width: 20, height: 20)
+        let meter = fixtureNode(scenario == "context-transcript" ? "AXStaticText" : "AXImage",
+                                "Context usage: 37%", frame, hidden: scenario == "context-hidden")
+        nodes.append(meter)
+        if scenario == "context-duplicate" { nodes.append(meter) }
     case "ask": nodes.append(fixtureNode(kAXStaticTextRole as String, "Ask for approval", nil, parentIndex: 1))
     case "approve": nodes.append(fixtureNode(kAXStaticTextRole as String, "Approve for me", nil, parentIndex: 1))
     case "yolo", "descendant-yolo": nodes.append(fixtureNode(kAXStaticTextRole as String, "Full access", nil, parentIndex: 1))
@@ -808,7 +821,7 @@ func fixtureComposerSnapshot(_ scenario: String) -> NeutralComposerSnapshot {
     let indexed = nodes.enumerated().map { index, node in
         NeutralAXNode(
             id: String(index),
-            parentId: node.parentId,
+            parentId: node.parentId ?? "window",
             role: node.role,
             title: node.title,
             description: node.description,
@@ -818,10 +831,11 @@ func fixtureComposerSnapshot(_ scenario: String) -> NeutralComposerSnapshot {
             enabled: node.enabled,
             hidden: node.hidden,
             selected: node.selected,
-            depth: node.depth
+            depth: node.depth + 1
         )
     }
-    return NeutralComposerSnapshot(nodes: indexed, windowFrame: window)
+    let root = selectorFixtureNode("window", parentId: nil, role: "AXWindow", text: "", frame: window)
+    return NeutralComposerSnapshot(nodes: [root] + indexed, windowFrame: window)
 }
 
 func runFixtureAction(_ action: String, arguments: [String]) {
@@ -1475,6 +1489,7 @@ func runFixtureAction(_ action: String, arguments: [String]) {
                 model: nil,
                 effort: nil,
                 approvalMode: observation.approvalMode,
+                contextUsedPercent: observation.contextUsedPercent,
                 pendingInput: observation.pending,
                 inputKind: observation.pending ? "approval" : nil,
                 inputTitle: observation.pendingTitle,
@@ -1557,10 +1572,9 @@ func runFixtureAction(_ action: String, arguments: [String]) {
     }
     if action == "--activity-fixture", let payload = arguments.dropFirst().first,
        let data = Data(base64Encoded: payload), let text = String(data: data, encoding: .utf8) {
-        let events = desktopViewEvents(text)
-        let route = desktopRouteState(text)
-        let selected = route.observed ? route.threadId : events.flatMap { uniqueDesktopView($0) }?.threadId
-        emit(ControlResult(ok: events != nil, action: action, requested: nil, model: selected, effort: String(max(route.cursor, events?.last?.cursor ?? 0)), message: "Host view reduction fixture"), exitCode: events == nil ? 1 : 0)
+        let launch = arguments.dropFirst(2).first.map { witnessTimestamp($0, fallback: 0) }
+        let selection = desktopViewSelection(text, launchedAt: launch)
+        emit(ControlResult(ok: selection != nil, action: action, requested: nil, model: selection?.id, effort: selection.map { String($0.cursor) }, message: "Host view reduction fixture"), exitCode: 0)
     }
     if action == "--power-fixture" {
         let scenario = arguments.dropFirst().first ?? ""

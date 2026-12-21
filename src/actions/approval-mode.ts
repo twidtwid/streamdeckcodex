@@ -25,7 +25,7 @@ export class ApprovalModeAction extends SingletonAction<ApprovalSettings> {
 
   async onKeyDown(event: KeyDownEvent<ApprovalSettings>): Promise<void> {
     try {
-      if (!codexStore.focusedThread()?.id)
+      if (!codexStore.desktopThreadId())
         throw new Error("No focused Codex task is available.");
       const applied = await codexStore.cycleLiveComposerApprovalMode();
       await event.action.setSettings({
@@ -52,7 +52,7 @@ export class ApprovalModeAction extends SingletonAction<ApprovalSettings> {
   private async drawLive(
     actionInstance: Action<ApprovalSettings>,
   ): Promise<void> {
-    if (!codexStore.focusedThread()?.id) {
+    if (!codexStore.desktopThreadId()) {
       await this.draw(actionInstance, "no-focus");
       return;
     }

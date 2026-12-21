@@ -110,10 +110,13 @@ func witness(in text: String) -> DesktopWitness? {
               value.contains("rendererWindowAppearance=primary"),
               value.contains("rendererWindowFocused=true")
         else { continue }
-        let fields = Dictionary(uniqueKeysWithValues: value.split(separator: " ").compactMap { field -> (String, String)? in
+        var fields: [String: String] = [:]
+        for field in value.split(separator: " ") {
             let pair = field.split(separator: "=", maxSplits: 1).map(String.init)
-            return pair.count == 2 ? (pair[0], pair[1]) : nil
-        })
+            guard pair.count == 2 else { continue }
+            guard fields[pair[0]] == nil else { return nil }
+            fields[pair[0]] = pair[1]
+        }
         if let conversationId = fields["conversationId"], let rendererWindowId = fields["rendererWindowId"], !rendererWindowId.isEmpty {
             return DesktopWitness(
                 conversationId: conversationId,
@@ -170,6 +173,10 @@ func witnessEvents(path: String, snapshot: DesktopLogSnapshot, from offset: UInt
               completedSnapshot.size >= initialSnapshot.size,
               let text = String(data: data, encoding: .utf8)
         else { return nil }
+        // An IAB route requires currentSingleViewWitness's focused AX window,
+        // composer and session proof. Never fall back to stale renderer events
+        // when that proof fails or an owner sync invalidates a cached token.
+        guard !text.contains(desktopOwnerSync) else { return nil }
         var byteCursor = offset
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
         return lines.enumerated().compactMap { index, line in

@@ -50,6 +50,7 @@ export interface ProviderObservation {
   usagePeriod?: string;
   usageBucket?: string;
   usageAvailability?: "ready" | "unavailable";
+  contextUsedTokens?: number;
   contextUsedPercent?: number;
   contextAvailability?: "ready" | "empty" | "unavailable" | "automatic";
   readOnlyScope?: string;

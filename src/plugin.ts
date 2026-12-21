@@ -31,6 +31,7 @@ import { antigravityStore } from "./lib/antigravity.js";
 import { WorkflowAction } from "./actions/workflow.js";
 import { codexStore } from "./lib/codex-store.js";
 import { releaseSynthesizedKeysSync } from "./lib/automation.js";
+import { replayRender } from "./lib/render-cache.js";
 import { createRefreshCoordinator } from "./lib/refresh-coordinator.js";
 import { BUILD_INFO } from "./lib/build-info.js";
 import { collectHealth, HealthTransitionLogger } from "./lib/health.js";
@@ -94,7 +95,7 @@ export const refresh = async (): Promise<void> =>
     await observeProviders();
     // The account-usage fetch spawns the app server at most once per window;
     // it runs off the critical path and keys render the last cached value.
-    void codexStore.usageSnapshot();
+    void codexStore.usageSnapshot((message) => streamDeck.logger.warn(message));
     // Antigravity answers over localhost; its keys render the last reading.
     void antigravityStore.refresh();
     // One bounded composer observation per tick feeds every key that projects
@@ -147,6 +148,18 @@ let lastComposerFailure: string | undefined;
 const refreshCoordinator = createRefreshCoordinator(refresh, 1250, (error) =>
   streamDeck.logger.error("Failed to refresh Codex companion state", error),
 );
+// Reconnect can keep SDK actions alive without a new willAppear. Give the
+// device time to wake, then replay the latest frames, including static keys.
+streamDeck.devices.onDeviceDidConnect(({ device }) => {
+  setTimeout(() => {
+    for (const action of device.actions) {
+      if (action.isKey() || action.isDial())
+        void replayRender(action).catch(() =>
+          streamDeck.logger.warn("Device redraw failed"),
+        );
+    }
+  }, 750).unref();
+});
 refreshCoordinator.start();
 process.on("uncaughtExceptionMonitor", () => {
   releaseSynthesizedKeysSync();

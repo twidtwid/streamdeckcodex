@@ -1,3 +1,6 @@
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -205,7 +208,6 @@ describe("Claude native selector policy", () => {
     { outside: "true" },
     { hidden: "true" },
     { duplicate: "true" },
-    { control: "Something else" },
     { text: "101% used" },
     { text: "Loading context breakdown…" },
     { text: "18%" },
@@ -484,12 +486,120 @@ describe("collapsed current Context card", () => {
     for (const input of [
       { title: "Context 101%", text: "" },
       { title: "Context 24%", text: "18% used" },
-      { title: "Context 24%", text: "", control: "Other" },
       { title: "Transcript Context 24%", text: "" },
     ])
       expect(
         fixture({ kind: "context-card", ...input }).providerState
           .contextUsedPercent,
       ).toBeUndefined();
+  });
+});
+
+describe("current Claude Desktop", () => {
+  it("keeps Context readings when the reorder control goes away", () => {
+    expect(
+      fixture({ kind: "context-card", control: "" }).providerState
+        .contextUsedPercent,
+    ).toBe(18);
+    expect(
+      fixture({
+        kind: "context-card",
+        title: "Context 24%",
+        text: "",
+        control: "Other",
+      }).providerState.contextUsedPercent,
+    ).toBe(24);
+  });
+  it("accepts trailing status after a Usage context percentage", () => {
+    const text =
+      "Usage: Weekly: 21%, Resets Monday, Context 50k / 200k (25%), Compacts automatically";
+    expect(
+      fixture({ kind: "usage", text }).providerState.contextUsedPercent,
+    ).toBe(25);
+  });
+  it("unifies Auto mode on the trigger and Auto on menu rows", () => {
+    const current = fixture({
+      kind: "permission",
+      text: "Permissions: Auto mode",
+    }).model;
+    expect(current).toBe("Auto");
+    expect(fixture({ kind: "permission-row", text: "Auto mode" }).model).toBe(
+      current,
+    );
+    expect(
+      fixture({
+        kind: "permission-next",
+        text: current,
+        choices: "Auto|Manual|Plan",
+      }).model,
+    ).toBe("Manual");
+  });
+  it("selects only the exact local CLI transcript and latest complete assistant usage", () => {
+    const home = mkdtempSync(join(tmpdir(), "claude-context-"));
+    const cli = "22222222-2222-4333-a444-555555555555";
+    const sessions = join(
+      home,
+      "Library/Application Support/Claude/claude-code-sessions/account/project",
+    );
+    const project = join(home, ".claude/projects/example");
+    mkdirSync(project, { recursive: true });
+    mkdirSync(sessions, { recursive: true });
+    const metadata = (extra = {}) =>
+      writeFileSync(
+        join(sessions, id + ".json"),
+        JSON.stringify({
+          sessionId: id,
+          cliSessionId: cli,
+          cwd: "/example",
+          ...extra,
+        }),
+      );
+    const row = (input: number, extra = {}) =>
+      JSON.stringify({
+        type: "assistant",
+        sessionId: cli,
+        message: {
+          usage: {
+            input_tokens: input,
+            cache_creation_input_tokens: 1000,
+            cache_read_input_tokens: 2000,
+            output_tokens: 400,
+          },
+        },
+        ...extra,
+      }) + "\n";
+    metadata();
+    const read = () =>
+      fixture({ kind: "local-context", home, session: id }).providerState
+        ?.contextUsedTokens;
+    writeFileSync(join(project, id + ".jsonl"), row(9999));
+    expect(read()).toBeUndefined();
+    const path = join(project, cli + ".jsonl");
+    writeFileSync(
+      path,
+      row(99) +
+        row(16600) +
+        row(100, { isSidechain: true }) +
+        row(10, { sessionId: id }) +
+        '{"type":',
+    );
+    expect(read()).toBe(20000);
+    appendFileSync(path, "\n" + row(100));
+    expect(read()).toBe(3500);
+    appendFileSync(
+      path,
+      JSON.stringify({
+        type: "assistant",
+        sessionId: cli,
+        message: { usage: { input_tokens: 0, output_tokens: 0 } },
+      }) + "\n",
+    );
+    expect(read()).toBe(3500);
+    metadata({ sshConfig: {} });
+    expect(read()).toBeUndefined();
+    metadata({ isArchived: true });
+    expect(read()).toBeUndefined();
+    metadata({ isRemote: true });
+    expect(read()).toBeUndefined();
   });
 });

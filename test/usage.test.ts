@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -22,6 +22,106 @@ describe("usage refresh off the tick", () => {
     });
   }
 
+  it("preserves the RPC failure and distinguishes a stale rollout from live weekly capacity", async () => {
+    const store = storeWith(async () => {
+      throw new Error("request timed out");
+    });
+    const rolloutPath = join(
+      mkdtempSync(join(tmpdir(), "usage-")),
+      "sample.jsonl",
+    );
+    writeFileSync(
+      rolloutPath,
+      JSON.stringify({
+        timestamp: new Date(Date.now() - 3600001).toISOString(),
+        payload: {
+          type: "token_count",
+          rate_limits: { primary: { used_percent: 13 } },
+        },
+      }),
+    );
+    vi.spyOn(store, "recentThreads").mockReturnValue([
+      { rolloutPath } as ReturnType<CodexStore["recentThreads"]>[number],
+    ]);
+    try {
+      const snapshot = await store.usageSnapshot();
+      expect(snapshot?.usedPercent).toBe(13);
+      expect(store.usageAvailabilityCached()).toMatchObject({
+        state: "unavailable",
+        reason: "timeout",
+      });
+      expect(usageKeySvg(snapshot)).not.toContain("#35C759");
+      expect(usageKeySvg(snapshot)).toContain(">STALE</text>");
+      expect(usageKeySvg(snapshot, "resets")).toContain(">STALE</text>");
+    } finally {
+      store.close();
+    }
+  });
+
+  it("keeps newer account usage over a stale rollout on RPC failure", async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const fetcher = vi
+      .fn<() => Promise<UsageSnapshot>>()
+      .mockResolvedValueOnce({ usedPercent: 43, observedAt: now })
+      .mockRejectedValueOnce(new Error("timeout"));
+    const store = storeWith(fetcher);
+    const rolloutPath = join(
+      mkdtempSync(join(tmpdir(), "usage-")),
+      "sample.jsonl",
+    );
+    writeFileSync(
+      rolloutPath,
+      JSON.stringify({
+        timestamp: new Date(now - 3600001).toISOString(),
+        payload: {
+          type: "token_count",
+          rate_limits: { primary: { used_percent: 13 } },
+        },
+      }),
+    );
+    vi.spyOn(store, "recentThreads").mockReturnValue([
+      { rolloutPath } as ReturnType<CodexStore["recentThreads"]>[number],
+    ]);
+    try {
+      await store.usageSnapshot();
+      now += 30001;
+      expect(await store.usageSnapshot()).toMatchObject({
+        usedPercent: 43,
+        cached: true,
+      });
+    } finally {
+      clock.mockRestore();
+      store.close();
+    }
+  });
+  it("warns once per failure signature, redacts details and resets after recovery", async () => {
+    const warn = vi.fn();
+    const clock = vi.spyOn(Date, "now");
+    let now = Date.now();
+    const fetcher = vi
+      .fn<() => Promise<UsageSnapshot>>()
+      .mockRejectedValueOnce(new Error("private data timed out"))
+      .mockRejectedValueOnce(new Error("private data timed out"))
+      .mockRejectedValueOnce(new Error("different error"))
+      .mockResolvedValueOnce({ usedPercent: 43, observedAt: now })
+      .mockRejectedValueOnce(new Error("private data timed out"));
+    const store = storeWith(fetcher);
+    try {
+      for (const count of [1, 1, 2, 2, 3]) {
+        clock.mockReturnValue((now += 30001));
+        await store.usageSnapshot(warn);
+        expect(warn).toHaveBeenCalledTimes(count);
+      }
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("private data");
+      expect(usageKeySvg(store.usageSnapshotCached())).toContain(
+        ">CACHED</text>",
+      );
+    } finally {
+      clock.mockRestore();
+      store.close();
+    }
+  });
   it("serves the last snapshot synchronously while a refresh is in flight", async () => {
     let now = 100_000;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => now);

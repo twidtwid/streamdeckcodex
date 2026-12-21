@@ -7,10 +7,13 @@ import {
 
 type JsonObject = Record<string, unknown>;
 
-const CHATGPT_BUNDLED_CODEX =
-  "/Applications/ChatGPT.app/Contents/Resources/codex";
-const BUNDLED_CODEX = "/Applications/Codex.app/Contents/Resources/codex";
-const HOMEBREW_CODEX = "/opt/homebrew/bin/codex";
+const CODEX_CANDIDATES = [
+  "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+  "/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex",
+  "/Applications/ChatGPT.app/Contents/Resources/codex",
+  "/Applications/Codex.app/Contents/Resources/codex",
+  "/opt/homebrew/bin/codex",
+];
 
 export interface ThreadSettingsUpdate {
   model?: string;
@@ -20,10 +23,7 @@ export interface ThreadSettingsUpdate {
 export function resolveCodexBinary(): string {
   const configured = process.env["STREAMDECK_CODEX_BIN"];
   if (configured) return configured;
-  if (existsSync(CHATGPT_BUNDLED_CODEX)) return CHATGPT_BUNDLED_CODEX;
-  if (existsSync(BUNDLED_CODEX)) return BUNDLED_CODEX;
-  if (existsSync(HOMEBREW_CODEX)) return HOMEBREW_CODEX;
-  return "codex";
+  return CODEX_CANDIDATES.find((path) => existsSync(path)) ?? "codex";
 }
 
 const READ_ONLY_METHODS = new Set(["account/rateLimits/read"]);

@@ -888,3 +888,60 @@ describe("Claude controls after the live audit", () => {
     expect(key.calls.some((c) => c.method === "showAlert")).toBe(true);
   });
 });
+
+it("shows a cached Claude permission only in the background and never acts on it", async () => {
+  const { router } = action("approval-mode");
+  const key = new FakeStreamDeckAction({ provider: "claude" });
+  const image = () =>
+    Buffer.from(
+      (
+        key.calls.filter((c) => c.method === "setImage").at(-1)!.value as string
+      ).split(",")[1]!,
+      "base64",
+    ).toString();
+  fake.observation.claudeAccountId = "account";
+  await router.onWillAppear(keyEvent(key));
+  expect(image()).toContain(">Auto</text>");
+  fake.observation = { foreground: "codex", claudeAccountId: "account" };
+  await observeProviders();
+  await router.refreshAll();
+  expect(image()).toContain(">Auto</text>");
+  expect(image()).toContain("CACHED");
+  await router.onKeyDown(keyEvent(key));
+  expect(fake.perform).not.toHaveBeenCalled();
+  fake.observation = {
+    foreground: "claude",
+    target: { ...target, sessionId: "other" },
+    claudeAccountId: "account",
+  };
+  await observeProviders();
+  await router.refreshAll();
+  fake.observation = { foreground: "codex", claudeAccountId: "account" };
+  await observeProviders();
+  await router.refreshAll();
+  expect(image()).not.toContain(">Auto</text>");
+});
+it("shows local Claude tokens without inventing a context window", async () => {
+  const { router } = action("claude-context", {
+    kind: "claude-context",
+    provider: "claude",
+  });
+  const key = new FakeStreamDeckAction({});
+  fake.observation.contextUsedTokens = 20000;
+  await router.onWillAppear(keyEvent(key));
+  const image = () =>
+    Buffer.from(
+      (
+        key.calls.filter((c) => c.method === "setImage").at(-1)!.value as string
+      ).split(",")[1]!,
+      "base64",
+    ).toString();
+  expect(image()).toContain(">20K</text>");
+  expect(image()).not.toContain('fill="#2B313B"');
+  expect(image()).toContain("TOKENS USED");
+  fake.observation = { foreground: "codex" };
+  await observeProviders();
+  await router.refreshAll();
+  expect(image()).toContain("CACHED");
+  expect(image()).toContain(">20K</text>");
+});
