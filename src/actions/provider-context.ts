@@ -32,18 +32,7 @@ export class CodexContextAction extends SingletonAction {
     if (!actionInstance.isKey()) return;
     const mode = this.#mode.get(actionInstance.id) ?? "remaining";
     const snapshot = codexStore.contextSnapshot();
-    await renderKey(
-      actionInstance,
-      svgDataUrl(
-        contextKeySvg(snapshot, mode, {
-          heading:
-            mode === "exact" && snapshot?.maxTokens !== undefined
-              ? "CODEX TOKENS"
-              : "CODEX CONTEXT",
-          accent: "#9CD5FE",
-        }),
-      ),
-    );
+    await renderKey(actionInstance, svgDataUrl(contextKeySvg(snapshot, mode)));
   }
 }
 

@@ -57,7 +57,7 @@ for (const [device, columns, rows] of [
           Date.now(),
           {
             heading: claude ? "CLAUDE LEFT" : "CODEX LEFT",
-            accent: claude ? "#E7A589" : "#9CD5FE",
+            accent: claude ? v.PROVIDER_ACCENT.claude : v.PROVIDER_ACCENT.codex,
             footer: "EXAMPLE",
           },
         );
@@ -72,7 +72,7 @@ for (const [device, columns, rows] of [
           "remaining",
           {
             heading: claude ? "CLAUDE CONTEXT" : "CODEX CONTEXT",
-            accent: claude ? "#E7A589" : "#9CD5FE",
+            accent: claude ? v.PROVIDER_ACCENT.claude : v.PROVIDER_ACCENT.codex,
             footer: "EXAMPLE",
           },
         );
@@ -83,7 +83,7 @@ for (const [device, columns, rows] of [
           a.Settings.icon,
         );
       else if (a.UUID.endsWith(".approval-mode"))
-        svg = v.commandKeySvg("Auto", "#E7A589", "shield");
+        svg = v.permissionKeySvg("claude", "Auto");
       else {
         const c = v.COMMANDS.find((c) => c.id === a.Settings.commandId);
         if (!c) throw Error(a.UUID);

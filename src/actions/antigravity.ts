@@ -9,12 +9,13 @@ import { antigravityStore } from "../lib/antigravity.js";
 import { renderKey } from "../lib/render-cache.js";
 import {
   contextKeySvg,
-  modeKeySvg,
+  permissionKeySvg,
+  PROVIDER_ACCENT,
   svgDataUrl,
   usageKeySvg,
 } from "../lib/visuals.js";
 
-const ACCENT = "#8AB4F8";
+const ACCENT = PROVIDER_ACCENT.antigravity;
 
 abstract class AntigravityKey extends SingletonAction {
   async onWillAppear(event: WillAppearEvent): Promise<void> {
@@ -107,11 +108,10 @@ export class AntigravityPermissionsAction extends AntigravityKey {
   }
 
   protected svg(): string {
-    return modeKeySvg(
+    return permissionKeySvg(
+      "antigravity",
       antigravityStore.preset ??
         (antigravityStore.reason === "NOT OPEN" ? "NOT OPEN" : "NO CHAT"),
-      "Antigravity",
-      "shield",
     );
   }
 }

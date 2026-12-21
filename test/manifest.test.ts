@@ -158,9 +158,9 @@ describe("Stream Deck manifest", () => {
     expect(
       layout.items.find(({ key }: { key: string }) => key === "title"),
     ).toMatchObject({
-      rect: [16, 10, 136, 24],
-      alignment: "left",
-      font: { size: 16, weight: 600 },
+      rect: [8, 10, 184, 24],
+      alignment: "center",
+      font: { size: 15, weight: 600 },
     });
     expect(
       layout.items.find(({ key }: { key: string }) => key === "value"),

@@ -81,7 +81,7 @@ describe("focused-chat context", () => {
     expect(compactContext(snapshot)).toBe("82K/258K");
 
     const remaining = contextKeySvg(snapshot, "remaining");
-    expect(remaining).toContain(">CONTEXT LEFT</text>");
+    expect(remaining).toContain(">CODEX CONTEXT</text>");
     expect(remaining).toContain(">68%</text>");
     expect(remaining).not.toContain("BAR");
 
@@ -126,7 +126,7 @@ describe("focused-chat context", () => {
   it("renders unknown instead of a sample number", () => {
     for (const mode of ["remaining", "exact"] as const) {
       const svg = contextKeySvg(undefined, mode);
-      expect(svg).toContain(">CONTEXT</text>");
+      expect(svg).toContain(">CODEX CONTEXT</text>");
       expect(svg).toContain(">NO DATA</text>");
       expect(svg).not.toContain(">--");
       expect(svg).not.toContain(">USED</tspan>");

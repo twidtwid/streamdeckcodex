@@ -745,7 +745,7 @@ describe("shared action adapter", () => {
       ?.value as any;
     expect(applied).toMatchObject({
       value: "Opus 5",
-      indicator: { bar_fill_c: "#E7A589" },
+      indicator: { bar_fill_c: "#FFB59E" },
     });
     expect(applied.indicator.value).toBeCloseTo(100 / 3);
   });
@@ -972,6 +972,8 @@ it("shows a cached Claude permission only in the background and never acts on it
     ).toString();
   fake.observation.claudeAccountId = "account";
   await router.onWillAppear(keyEvent(key));
+  expect(image().match(/>CLAUDE<\/text>/g)).toHaveLength(1);
+  expect(image()).toContain('<rect width="144" height="6" fill="#FFB59E"/>');
   expect(image()).toContain(">Auto</text>");
   fake.observation = { foreground: "codex", claudeAccountId: "account" };
   await observeProviders();

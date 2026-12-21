@@ -26,6 +26,8 @@ await build({
       export {
         agentKeySvg,
         approvalKeySvg,
+        permissionKeySvg,
+        PROVIDER_ACCENT,
         commandKeySvg,
         contextKeySvg,
         keycapSvg,
@@ -205,7 +207,83 @@ run(imageMagick, [
   physicalAtlas,
 ]);
 
+// Exercise the provider matrix separately from the shipped Plus profile.
+// Use the original Codex context action's no-label path for the center key.
+const { claude, antigravity } = visuals.PROVIDER_ACCENT;
+const sample = {
+  observedAt: Date.now(),
+  usedPercent: 54,
+  resetsAt: Date.now() / 1000 + 60000,
+};
+const context = {
+  observedAt: sample.observedAt,
+  threadId: "example",
+  remainingPercent: 19,
+};
+const matrix = [
+  visuals.usageKeySvg(
+    { ...sample, usedPercent: 61 },
+    "weekly",
+    sample.observedAt,
+    { heading: "CLAUDE LEFT", accent: claude },
+  ),
+  visuals.usageKeySvg(sample),
+  visuals.usageKeySvg(
+    { ...sample, usedPercent: 17 },
+    "weekly",
+    sample.observedAt,
+    { heading: "AGY GEMINI", accent: antigravity, footer: "WEEK LEFT · 3D" },
+  ),
+  visuals.contextKeySvg({ ...context, remainingPercent: 14 }, "remaining", {
+    heading: "CLAUDE CONTEXT",
+    accent: claude,
+  }),
+  visuals.contextKeySvg(context),
+  visuals.contextKeySvg({ ...context, remainingPercent: 50 }, "remaining", {
+    heading: "AGY CONTEXT",
+    accent: antigravity,
+  }),
+  visuals.permissionKeySvg("claude", "Auto"),
+  visuals.approvalKeySvg("approve"),
+  visuals.permissionKeySvg("antigravity", "Default"),
+];
+const providerKeys = [];
+for (const [index, svg] of matrix.entries()) {
+  const svgPath = join(outputRoot, `provider-${index}.svg`);
+  await writeFile(svgPath, svg);
+  providerKeys.push(svgPath);
+}
+for (const size of [144, 72]) {
+  const files = providerKeys.map((svgPath) => {
+    const png = svgPath.replace(/\.svg$/, `-${size}.png`);
+    run(rasterizer, [
+      "-w",
+      String(size),
+      "-h",
+      String(size),
+      "-o",
+      png,
+      svgPath,
+    ]);
+    return png;
+  });
+  run(imageMagick, [
+    "montage",
+    ...files,
+    "-font",
+    montageFont,
+    "-tile",
+    "3x3",
+    "-geometry",
+    `+${size / 18}+${size / 18}`,
+    "-background",
+    "#202327",
+    join(outputRoot, `matrix-${size}.png`),
+  ]);
+}
+
 const report = {
+  providerKeys,
   atlas,
   physicalAtlas,
   keyCount: renderedKeys.length,

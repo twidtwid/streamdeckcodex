@@ -517,7 +517,11 @@ async function checkVisualEvidence() {
     expected: expectedKeyCount,
     observed: svgFiles.length,
   });
-  for (const svgPath of svgFiles) {
+  const matrix = report.providerKeys ?? [];
+  check(matrix.length === 9, "visual.provider-grid", {
+    observed: matrix.length,
+  });
+  for (const svgPath of [...svgFiles, ...matrix]) {
     const svg = await readFile(svgPath, "utf8");
     check(!svg.includes("…"), "visual.no-ellipsis", {
       file: basename(svgPath),
@@ -525,15 +529,48 @@ async function checkVisualEvidence() {
     check(!svg.includes('x="8" y="8"'), "visual.no-inset-card-frame", {
       file: basename(svgPath),
     });
+    // Only the provider stripe can cross the safe margin. Validate its
+    // actual pixels, then check the remaining padding and content as usual.
+    const stripe = svg.match(
+      /<rect width="144" height="6" fill="#([A-F0-9]{6})"\/>/,
+    )?.[1];
+    const index = matrix.indexOf(svgPath);
+    if (index >= 0) {
+      const expected = ["FFB59E", "33D9FF", "D08AFF"][index % 3];
+      check(stripe === expected, "visual.provider-column", {
+        index,
+        stripe,
+        expected,
+      });
+    }
     for (const size of [144, 72]) {
       const scale = size / 144;
       const pngPath = svgPath.replace(/\.svg$/, `-${size}.png`);
       const edgeSize = Math.round(12 * scale);
+      const inset = stripe ? 6 * scale : 0;
+      if (stripe) {
+        const pixels = runMagick([
+          pngPath,
+          "-crop",
+          `${size}x${inset}+0+0`,
+          "+repage",
+          "-depth",
+          "8",
+          "-format",
+          "%k %[hex:p{0,0}]",
+          "info:",
+        ]);
+        check(
+          pixels === `1 ${stripe}` || pixels === `1 ${stripe}FF`,
+          "visual.provider-stripe",
+          { file: basename(svgPath), size, stripe, pixels },
+        );
+      }
       for (const [edge, crop] of [
-        ["top", `${size}x${edgeSize}+0+0`],
+        ["top", `${size}x${edgeSize - inset}+0+${inset}`],
         ["bottom", `${size}x${edgeSize}+0+${size - edgeSize}`],
-        ["left", `${edgeSize}x${size}+0+0`],
-        ["right", `${edgeSize}x${size}+${size - edgeSize}+0`],
+        ["left", `${edgeSize}x${size - inset}+0+${inset}`],
+        ["right", `${edgeSize}x${size - inset}+${size - edgeSize}+${inset}`],
       ]) {
         const colors = runMagick([
           pngPath,
@@ -570,7 +607,7 @@ async function checkVisualEvidence() {
       const [width, height] = runMagick([
         pngPath,
         "-crop",
-        `${size}x${Math.round(88 * scale)}+0+0`,
+        `${size}x${Math.round(88 * scale) - inset}+0+${inset}`,
         "+repage",
         "-fuzz",
         "10%",
@@ -587,7 +624,7 @@ async function checkVisualEvidence() {
         runMagick([
           pngPath,
           "-crop",
-          `${size}x${Math.round(88 * scale)}+0+0`,
+          `${size}x${Math.round(88 * scale) - inset}+0+${inset}`,
           "+repage",
           "-fuzz",
           "10%",
