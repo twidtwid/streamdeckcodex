@@ -1,6 +1,6 @@
 {
   "name": "streamdeck-codex-companion",
-  "version": "0.3.0-beta.5",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Usage, context and permissions for Claude, Codex and Antigravity on Stream Deck.",

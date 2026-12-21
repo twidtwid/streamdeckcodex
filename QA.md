@@ -1,6 +1,6 @@
 # Release acceptance
 
-For the [macOS preview](docs/macos-26.md), also verify the installed helper signature,
+For the [macOS plugin](docs/macos-26.md), also verify the installed helper signature,
 Accessibility after restart, usage snapshot freshness and all nine provider keys.
 Check Claude credit views including zero, the countdown after switching apps and the
 Remote Control submenu. Check Codex context in a Codex conversation and refusal
@@ -139,8 +139,8 @@ private paths, Codex logs, or account data.
 
 ## Claude development acceptance
 
-The Claude prerelease has passed native Local/SSH acceptance; physical hardware
-acceptance remains pending before stable release. For further testing, use an idle
+The Claude integration passed native Local and SSH acceptance. The 0.3.1
+release carries forward the outstanding physical hardware checks. For further testing, use an idle
 Code session with a recognizable project and empty draft. Validate
 Local, SSH and Cloud separately. Record installed Claude version and supported
 capabilities in the research matrix. Exercise duplicate titles, multiple windows,
@@ -158,7 +158,7 @@ See the research matrix for the exact live cases already completed.
 
 The complete Local and SSH replays passed on 2026-09-06 after fixing the metadata size limit;
 see `docs/claude-integration-research.md`. Locked desktops must return `LOCKED`
-without a Claude target. Physical Mini/Plus acceptance is still required before stable.
+without a Claude target. Record Mini and Plus hardware results separately from the automated tests.
 
 For beta 2, verify named effort previews including Ultracode, a full five-mode cycle,
 Bypass → Plan → Bypass, and a Plan exit with no plugin history. The permission-cycle

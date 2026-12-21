@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## 0.3.1 — 2026-12-20
+
+- Publish DeckMeter as a stable download for macOS 13 and later. The installer includes a Developer ID-signed helper for Apple Silicon and Intel.
+- Keep the controls, profile bindings and Accessibility helper identity from 0.3.0-beta.5. No profile migration is needed.
+
 ## 0.3.0-beta.5 — 2026-12-20
 
 - Stream Deck Codex is now DeckMeter. Existing profiles, action IDs and the Accessibility helper keep their identifiers.
