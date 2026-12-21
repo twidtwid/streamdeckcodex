@@ -19,6 +19,7 @@ import {
 import { renderFeedback } from "../lib/render-cache.js";
 import { showActionAlert } from "../lib/streamdeck-alert.js";
 import { dialFailureFeedback } from "../lib/visuals.js";
+import type { ReasoningSnapshot } from "../types.js";
 
 type ReasoningSettings = {
   selectedLevel?: string;
@@ -49,11 +50,12 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
         : supportedSelection(applied, snapshot.levels);
     const state = { selected, applied };
     this.#state.set(event.action.id, state);
-    await this.draw(event.action, state, snapshot.levels);
+    await this.draw(event.action, state, snapshot);
   }
 
   async onDialRotate(event: DialRotateEvent<ReasoningSettings>): Promise<void> {
     const snapshot = codexStore.reasoningSnapshot();
+    if (!snapshot.levels.length) return this.reset(event.action, snapshot);
     const current = this.#state.get(event.action.id) ?? {
       selected: supportedSelection(snapshot.current, snapshot.levels),
       applied: snapshot.current,
@@ -69,7 +71,7 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
       selectedLevel: state.selected,
       appliedLevel: state.applied,
     });
-    await this.draw(event.action, state, snapshot.levels);
+    await this.draw(event.action, state, snapshot);
     streamDeck.logger.info(
       `Reasoning preview ${state.applied} -> ${state.selected}; waiting for dial press`,
     );
@@ -98,7 +100,7 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
                 applied: snapshot.current,
               };
           this.#state.set(visible.id, state);
-          return this.draw(visible, state, snapshot.levels);
+          return this.draw(visible, state, snapshot);
         }),
     );
   }
@@ -108,6 +110,7 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
     actionInstance: Action<ReasoningSettings>,
   ): Promise<void> {
     const snapshot = codexStore.reasoningSnapshot();
+    if (!snapshot.levels.length) return this.reset(actionInstance, snapshot);
     const current = this.#state.get(context) ?? {
       selected: supportedSelection(snapshot.current, snapshot.levels),
       applied: snapshot.current,
@@ -118,7 +121,7 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
         applied: snapshot.current,
       };
       this.#state.set(context, state);
-      await this.draw(actionInstance, state, snapshot.levels);
+      await this.draw(actionInstance, state, snapshot);
       streamDeck.logger.warn(
         `Ignored unsupported reasoning level ${current.selected} for ${snapshot.model ?? "current model"}`,
       );
@@ -161,11 +164,7 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
         selectedLevel: level,
         appliedLevel: level,
       });
-      await this.draw(
-        actionInstance,
-        state,
-        codexStore.reasoningSnapshot().levels,
-      );
+      await this.draw(actionInstance, state, codexStore.reasoningSnapshot());
       streamDeck.logger.info(`Applied reasoning level ${level}`);
     } catch (error) {
       streamDeck.logger.error(
@@ -182,12 +181,23 @@ export class ReasoningAction extends SingletonAction<ReasoningSettings> {
     }
   }
 
+  private async reset(
+    actionInstance: Action<ReasoningSettings>,
+    snapshot: ReasoningSnapshot,
+  ): Promise<void> {
+    this.#state.delete(actionInstance.id);
+    await this.draw(actionInstance, { selected: "", applied: "" }, snapshot);
+  }
+
   private async draw(
     actionInstance: Action<ReasoningSettings>,
     state: ReasoningDialState,
-    levels: readonly string[],
+    snapshot: ReasoningSnapshot,
   ): Promise<void> {
     if (!actionInstance.isDial()) return;
-    await renderFeedback(actionInstance, reasoningFeedback(state, levels));
+    await renderFeedback(
+      actionInstance,
+      reasoningFeedback(state, snapshot.levels, snapshot.modelDefault),
+    );
   }
 }

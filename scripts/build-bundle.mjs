@@ -1,3 +1,4 @@
+import { copyFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { build } from "esbuild";
 import { buildInfo as sharedBuildInfo } from "./lib/bundle-entry.mjs";
@@ -34,6 +35,19 @@ await build({
   define: { __STREAMDECK_CODEX_BUILD__: JSON.stringify(buildInfo) },
   outfile: resolve(dirname(outfile), "codex-usage-snapshot.mjs"),
 });
+
+await build({
+  entryPoints: [resolve(root, "scripts/install-usage-agent.mjs")],
+  platform: "node",
+  target: "node24",
+  format: "esm",
+  bundle: true,
+  outfile: resolve(dirname(outfile), "usage-agent.mjs"),
+});
+copyFileSync(
+  resolve(root, "scripts/usage-agent.sh"),
+  resolve(dirname(outfile), "usage-agent.sh"),
+);
 
 console.log(
   `Built DeckMeter ${buildInfo.pluginVersion} ${buildInfo.commit} (${buildInfo.treeState})`,

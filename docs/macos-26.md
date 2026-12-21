@@ -8,7 +8,7 @@ how DeckMeter handles local data.
 
 ## First run
 
-Install [DeckMeter v0.3.1](../README.md#install-from-github) and open the
+Install [DeckMeter v0.3.2](../README.md#install-from-github) and open the
 desktop app you want to use. Grant Accessibility once for the installed helper.
 Only Codex users with a stuck usage reading need the [LaunchAgent](#codex-usage-on-macos-26).
 
@@ -58,51 +58,39 @@ fallbacks. A custom `CODEX_HOME` bypasses the shared snapshot.
 
 ### Install
 
-Use a signed-in Codex account and Node.js 24 or later on your PATH. In Terminal,
-run this once after installing the plugin. It points to the bundled script.
-If you already have the job, uninstall it first.
+Sign in to Codex and start Stream Deck with DeckMeter installed. Paste this
+line into Terminal once. The installer uses Stream Deck’s copy of Node.js
+or Node.js 24 or later on your PATH.
 
 ```sh
-(
-  set -e
-  job=com.todd.streamdeckcodex.usage-helper
-  plist="$HOME/Library/LaunchAgents/$job.plist"
-  helper="$HOME/Library/Application Support/com.elgato.StreamDeck/Plugins/com.todd.streamdeckcodex.sdPlugin/bin/codex-usage-snapshot.mjs"
-  test -f "$helper" && test ! -e "$plist" || exit 1
-  node -e 'if (parseInt(process.versions.node) < 24) process.exit(1)'
-  mkdir -p "$HOME/Library/LaunchAgents"
-  plutil -create xml1 "$plist"
-  plutil -insert Label -string "$job" "$plist"
-  plutil -insert ProgramArguments -json '[]' "$plist"
-  plutil -insert ProgramArguments.0 -string "$(node -p process.execPath)" "$plist"
-  plutil -insert ProgramArguments.1 -string "$helper" "$plist"
-  plutil -insert RunAtLoad -bool true "$plist"
-  plutil -insert StartInterval -integer 60 "$plist"
-  plutil -insert ProcessType -string Background "$plist"
-  launchctl bootstrap "gui/$(id -u)" "$plist"
-)
+/bin/zsh "$HOME/Library/Application Support/com.elgato.StreamDeck/Plugins/com.todd.streamdeckcodex.sdPlugin/bin/usage-agent.sh" --install
 ```
+
+This loads a per-user job called `com.todd.streamdeckcodex.usage-helper`.
+Running it again keeps the same job. No administrator access is needed.
 
 ### Verify
 
-Allow a minute. Look for exit code 0 and an age below 300 seconds. A waiting
-job between runs is normal.
+Wait up to a minute, then look for **loaded** and **fresh**.
 
 ```sh
-launchctl print "gui/$(id -u)/com.todd.streamdeckcodex.usage-helper" | grep 'last exit code'
-node -e 'const f = require("node:os").homedir()+"/.cache/streamdeckcodex/codex-usage.json"; console.log("Age in seconds", Math.round((Date.now()-require(f).fetchedAt)/1000))'
+/bin/zsh "$HOME/Library/Application Support/com.elgato.StreamDeck/Plugins/com.todd.streamdeckcodex.sdPlugin/bin/usage-agent.sh" --status
 ```
+
+If the snapshot stays stale, check that Codex is signed in. If you moved
+the plugin or removed the Node version used by the job, uninstall the job
+and install it again. The helper works only with the default Codex home.
 
 ### Uninstall
 
+Run this before removing DeckMeter or switching Codex accounts.
+
 ```sh
-launchctl bootout "gui/$(id -u)/com.todd.streamdeckcodex.usage-helper"
+/bin/zsh "$HOME/Library/Application Support/com.elgato.StreamDeck/Plugins/com.todd.streamdeckcodex.sdPlugin/bin/usage-agent.sh" --uninstall
 ```
 
-Move `~/Library/LaunchAgents/com.todd.streamdeckcodex.usage-helper.plist`
-and the cached JSON above to Trash. Repeat installation after moving Node or
-the plugin. For an account switch, unload the job and remove the old snapshot
-before signing in and reinstalling the job.
+The command unloads the job and removes its plist and cached usage file.
+DeckMeter falls back to its normal direct usage check.
 
 ## Desktop targeting
 

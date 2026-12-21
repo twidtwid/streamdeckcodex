@@ -31,6 +31,7 @@ export interface SessionSnapshot extends AgentSnapshot {
 }
 
 export interface ReasoningSnapshot {
+  modelDefault?: true;
   current: string;
   levels: string[];
   threadId?: string;
