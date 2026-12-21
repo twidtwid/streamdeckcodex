@@ -117,9 +117,9 @@ describe("Stream Deck manifest", () => {
       expect(manifest.Description).toContain(provider);
     }
     expect(manifest.SupportURL).toBe(
-      "https://github.com/twidtwid/streamdeckcodex/issues",
+      "https://github.com/twidtwid/deckmeter/issues",
     );
-    expect(manifest.URL).toBe("https://github.com/twidtwid/streamdeckcodex");
+    expect(manifest.URL).toBe("https://github.com/twidtwid/deckmeter");
 
     const pluginIcon = readFileSync(
       resolve(`com.todd.streamdeckcodex.sdPlugin/${manifest.Icon}.png`),

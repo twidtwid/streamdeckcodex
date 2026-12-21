@@ -8,12 +8,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/twidtwid/streamdeckcodex.git"
+    "url": "git+https://github.com/twidtwid/deckmeter.git"
   },
   "bugs": {
-    "url": "https://github.com/twidtwid/streamdeckcodex/issues"
+    "url": "https://github.com/twidtwid/deckmeter/issues"
   },
-  "homepage": "https://github.com/twidtwid/streamdeckcodex#readme",
+  "homepage": "https://deckmeter.dev",
   "keywords": [
     "codex",
     "stream-deck",

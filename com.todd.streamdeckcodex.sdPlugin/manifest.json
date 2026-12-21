@@ -384,8 +384,8 @@
   "Software": {
     "MinimumVersion": "7.1"
   },
-  "SupportURL": "https://github.com/twidtwid/streamdeckcodex/issues",
-  "URL": "https://github.com/twidtwid/streamdeckcodex",
+  "SupportURL": "https://github.com/twidtwid/deckmeter/issues",
+  "URL": "https://github.com/twidtwid/deckmeter",
   "UUID": "com.todd.streamdeckcodex",
   "Version": "0.3.0.4"
 }
