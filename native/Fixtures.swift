@@ -1456,6 +1456,26 @@ func runFixtureAction(_ action: String, arguments: [String]) {
 
     if action == "--composer-read-fixture" {
         let scenario = arguments.dropFirst().first ?? "ask"
+        if scenario.hasPrefix("window-") {
+            let extra = ["window-button":"AXButton", "window-textfield":"AXTextArea","window-other":"AXStaticText"][scenario]
+            var roles = ["AXWindow","AXGroup","AXWebArea","AXGroup","AXImage"]
+            if scenario == "window-empty" { roles.removeLast() }
+            if let extra { roles.append(extra) }
+            emit(ControlResult(ok: imageOnlyCompanion(roles), action: action, requested: nil, model: nil, effort: nil, message:"Companion"), exitCode: 0)
+        }
+        if scenario.hasPrefix("menu-") {
+            func node(_ role:String,_ label:String,_ parent:Int?,hidden:Bool=false) -> ElementInfo {
+                ElementInfo(element: AXUIElementCreateSystemWide(), role:role,title:label,description:"",value:"",help:"",elementFrame:nil,enabled:true,hidden:hidden,selected:false,parentIndex:parent,depth:1)
+            }
+            var nodes = [node("AXMenu","",nil),node("AXMenuItem","Ask for approval",0),node("AXMenuItem","Approve for me",0),node("AXMenuItem","Full access",0)]
+            if scenario != "menu-none" {
+                let index = ["menu-ask":1,"menu-approve":2,"menu-yolo":3,"menu-unrelated":0][scenario] ?? 1
+                nodes.append(node("AXImage","",index,hidden:scenario=="menu-hidden"))
+                if scenario=="menu-duplicate" { nodes.append(node("AXImage","",2)) }
+            }
+            let mark = compactApprovalMenu(AXSnapshot(elements:nodes,query:NeutralAXQuery(nodes:neutralNodes(from:nodes))))
+            emit(ControlResult(ok: mark != nil, action:action,requested:nil,model:nil,effort:nil,approvalMode:mark?.current,message:"Menu"),exitCode:0)
+        }
         let requestedConversation = "task-a"
         var observedConversation = requestedConversation
         let rendererWindowId: String? = "renderer-a"

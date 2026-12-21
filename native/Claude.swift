@@ -30,6 +30,7 @@ struct ProviderState: Codable {
     var weeklyBucket: String? = nil
     var usageUsedPercent: Double? = nil
     var usagePeriod: String? = nil
+    var usageResetLabel: String? = nil
     var usageBucket: String? = nil
     var usageAvailability: String? = nil
     var weeklyResetsAvailable: Int? = nil
@@ -318,7 +319,7 @@ func claudeCloudMetadata(_ snapshot: AXSnapshot, sessionId: String) -> ClaudeMet
     return ClaudeMetadata(id: sessionId, aliases: [sessionId], title: title, environment: "cloud", cloudWorkspace: claudeCloudWorkspace(snapshot))
 }
 
-func claudeUsageLabel(_ text: String) -> (weekly: Double?, bucket: String?, context: Double?, used: Double?, period: String?) {
+func claudeUsageLabel(_ text: String) -> (weekly: Double?, bucket: String?, context: Double?, used: Double?, period: String?, reset: String?) {
     func groups(_ pattern: String) -> [String]? {
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
@@ -338,11 +339,51 @@ func claudeUsageLabel(_ text: String) -> (weekly: Double?, bucket: String?, cont
     if text.hasPrefix("Usage:"),
        let parts = groups(", Context [0-9.]+[kKM]? / [0-9.]+[kKM]? \\(([0-9]+(?:\\.[0-9]+)?)%\\)"),
        let raw = parts.first, let number = Double(raw), (0...100).contains(number) { context = number }
-    return (weekly, bucket, context, used, period)
+    let reset = period == "Weekly" ? groups(#", Resets ((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) [0-9]{1,2}:[0-9]{2} [AP]M)(?:, Context |$)"#)?.first : nil
+    return (weekly, bucket, context, used, period, reset)
 }
 
 func claudeNormalized(_ value: String) -> String {
     value.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+}
+
+// Newer Code builds split context and the permission status from the model picker.
+// Only trust the visible model toolbar, never transcript text or an unrelated button.
+struct ClaudeToolbar {
+    var context: Double?
+    var permission: String?
+    var remote = false
+}
+
+func claudeToolbar(_ snapshot: AXSnapshot) -> ClaudeToolbar {
+    let nodes = snapshot.elements
+    let models = nodes.filter {
+        !$0.hidden && $0.role == "AXPopUpButton" && $0.description.hasPrefix("Model: ")
+            && claudePickLabel($0.description, kind: "model") != nil
+    }
+    guard models.count == 1, let bar = models[0].parentIndex, nodes[bar].role == "AXGroup",
+          !nodes[bar].hidden else { return ClaudeToolbar() }
+    let siblings = nodes.filter { !$0.hidden && $0.parentIndex == bar }
+    var result = ClaudeToolbar()
+    let environments = siblings.filter { $0.role == "AXPopUpButton" && claudeNormalized($0.description).hasPrefix("environment:") }
+    result.remote = environments.count == 1 && claudeNormalized(environments[0].description) == "environment: remote control"
+    let contexts = siblings.filter { $0.role == "AXPopUpButton" && $0.description.hasPrefix("Context ") }
+    if contexts.count == 1 {
+        let label = contexts[0].description
+        if label.range(of: #"^Context [0-9]+(?:\.[0-9]+)?[kKmM]? / [1-9][0-9]*(?:\.[0-9]+)?[kKmM]? \([0-9]+(?:\.[0-9]+)?%\)$"#, options: .regularExpression) != nil,
+           let suffix = label.split(separator: "(").last,
+           let value = Double(suffix.dropLast(2)), (0...100).contains(value) {
+            result.context = value
+        }
+    }
+    let labels = nodes.filter {
+        guard !$0.hidden, $0.role == "AXStaticText", $0.value.hasPrefix("Permission mode: "),
+              let parent = $0.parentIndex else { return false }
+        return !nodes[parent].hidden && nodes[parent].role == "AXGroup" && nodes[parent].parentIndex == bar
+    }
+    guard labels.count == 1, let mode = claudePickLabel(String(labels[0].value.dropFirst("Permission mode: ".count)), kind: "permission") else { return result }
+    result.permission = mode
+    return result
 }
 
 func claudeContextCard(_ snapshot: AXSnapshot) -> (used: Double?, empty: Bool) {
@@ -655,7 +696,9 @@ func captureClaude(requireForeground: Bool = true, readLocalContext: Bool = fals
         state.ultracode = [picker.0.title, picker.0.description].contains { $0.contains(" · Ultracode") }
     }
     state.effort = claudePicker(snapshot, kind: "reasoning")?.1
-    state.permission = claudePicker(snapshot, kind: "permission")?.1
+    let toolbar = claudeToolbar(snapshot)
+    let permissionPicker = claudePicker(snapshot, kind: "permission")
+    state.permission = permissionPicker?.1 ?? toolbar.permission
     state.draftEmpty = composers[0].value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     state.sessions = [ProviderSessionInfo(id: row.id, title: row.title, environment: row.environment)]
     let usageControls = snapshot.elements.filter {
@@ -667,12 +710,13 @@ func captureClaude(requireForeground: Bool = true, readLocalContext: Bool = fals
         state.weeklyBucket = usage.bucket
         state.contextUsedPercent = usage.context
         state.usageUsedPercent = usage.used
+        state.usageResetLabel = usage.reset
         state.usagePeriod = usage.period
         state.usageBucket = usage.bucket
     }
     state.usageAvailability = state.usageUsedPercent == nil ? "unavailable" : "ready"
     let contextCard = claudeContextCard(snapshot)
-    if let used = contextCard.used { state.contextUsedPercent = used }
+    if let used = toolbar.context ?? contextCard.used { state.contextUsedPercent = used }
     if readLocalContext, state.contextUsedPercent == nil, !contextCard.empty {
         state.contextUsedTokens = claudeLocalContext(row)
     }
@@ -703,7 +747,8 @@ func captureClaude(requireForeground: Bool = true, readLocalContext: Bool = fals
     }
     if state.model != nil { state.capabilities += ["model", "model-options"] }
     if state.effort != nil { state.capabilities += ["reasoning", "reasoning-options"] }
-    if state.permission != nil { state.capabilities += ["permission-cycle", "plan"] }
+    if permissionPicker != nil { state.capabilities += ["permission-cycle", "plan"] }
+    else if toolbar.remote && claudeButton(snapshot, labels: ["add"]) != nil { state.capabilities.append("permission-cycle") }
     if claudeButton(snapshot, labels: ["send", "send message"]) != nil { state.capabilities.append("send") }
     if claudeButton(snapshot, labels: ["stop", "stop response"]) != nil { state.capabilities.append("stop") }
     if !claudeDevelopmentProbe(row.environment) {
@@ -778,7 +823,8 @@ func claudeProjectUsage(_ text: String, scope: String) -> ProviderState? {
     guard usage.used != nil else { return nil }
     var state = ProviderState(foreground: "claude", reason: "PROJECT VIEW")
     state.readOnlyScope = scope
-    state.usageUsedPercent = usage.used; state.usagePeriod = usage.period; state.usageBucket = usage.bucket
+    state.usageUsedPercent = usage.used; state.usageResetLabel = usage.reset
+    state.usagePeriod = usage.period; state.usageBucket = usage.bucket
     state.usageAvailability = "ready"
     state.contextAvailability = text.hasSuffix(", Compacts automatically") ? "automatic" : "unavailable"
     return state
@@ -898,9 +944,76 @@ func claudeEffortOptions(range: ClosedRange<Int>, selected: Int?, currentLabel: 
     return range.map { ProviderChoice(value: "slider:\($0)", label: claudeEffortLevelNames[$0]) }
 }
 
+// Remote Control hides its active mode under Add. Never open that menu
+// during a background refresh or infer the selection from the toolbar icon.
+func claudePermissionParent(_ label: String) -> String? {
+    guard label.hasPrefix("Permission mode ") else { return nil }
+    let mode = String(label.dropFirst("Permission mode ".count))
+    return ["Auto","Manual","Accept edits","Plan","Bypass permissions"].contains(mode) ? mode : nil
+}
+
+func cycleRemotePermission(_ captured: ClaudeCapture, target: ProviderTarget) throws -> ProviderState {
+    func read() throws -> ClaudeCapture { try verifyClaude(captured, target: target) }
+    func dismiss() {
+        for _ in 0..<2 {
+            guard let current = try? read(), claudeMenuOpen(current.snapshot) else { return }
+            claudeKey(53, app: captured.app)
+            usleep(90_000)
+        }
+    }
+    func selection() throws -> (ElementInfo, String) {
+        let current = try read()
+        guard !claudeMenuOpen(current.snapshot), let add = claudeButton(current.snapshot, labels: ["add"]) else {
+            throw ControlError.failed("Add menu unavailable", "UNAVAILABLE")
+        }
+        try pressAccessibilityControl(add.element)
+        guard let row = waitUntil(timeout: 1.8, operation: { () -> (ElementInfo,String)? in
+            guard let open = try? read() else { return nil }
+            let matches = open.snapshot.elements.compactMap { item -> (ElementInfo,String)? in
+                guard item.role == "AXMenuItem", !item.hidden, item.enabled,
+                      let mode = claudePermissionParent(item.title) else { return nil }
+                return (item,mode)
+            }
+            return matches.count == 1 ? matches.first : nil
+        }) else { throw ControlError.failed("Permission mode not exposed", "UNAVAILABLE") }
+        return row
+    }
+    defer { dismiss() }
+    let (parent, before) = try selection()
+    try pressAccessibilityControl(parent.element)
+    guard let (row, next) = waitUntil(timeout: 1.8, operation: { () -> (ElementInfo,String)? in
+        guard let open = try? read() else { return nil }
+        let choices = open.snapshot.elements.compactMap { item -> (ElementInfo,String)? in
+            guard item.role == "AXMenuItem", !item.hidden, item.enabled,
+                  item.parentIndex != parent.parentIndex,
+                  let mode = claudePermissionMenuLabel(item.title) else { return nil }
+            return (item, mode)
+        }
+        let labels = choices.map { $0.1 }
+        guard Set(labels).count == labels.count, Set(choices.map { $0.0.parentIndex }).count == 1,
+              let next = claudeNextPermission(current: before, offered: labels) else { return nil }
+        return choices.first { $0.1 == next }
+    }) else { throw ControlError.failed("Permission submenu unavailable", "UNAVAILABLE") }
+    try pressAccessibilityControl(row.element)
+    guard waitUntil(timeout: 2, operation: { () -> Bool? in
+        guard let after = try? read(), !claudeMenuOpen(after.snapshot) else { return nil }
+        return true
+    }) != nil else { throw ControlError.failed("Permission menu still open", "UNCHANGED") }
+    let (_, actual) = try selection()
+    guard actual == next else { throw ControlError.failed("Permission change unverified", "UNCHANGED") }
+    dismiss()
+    var state = try read().state
+    state.permission = actual
+    return state
+}
+
 func claudePermissionMenuLabel(_ text: String) -> String? {
     if let exact = claudePickLabel(text, kind: "permission") { return exact }
     let rows = [
+        ("Auto", "Auto Runs what it judges lower-risk, blocks the rest, rarely asks"),
+        ("Manual", "Manual Asks before edits and most commands"),
+        ("Accept edits", "Accept edits Edits and deletes project files without asking"),
+        ("Plan", "Plan Explores and presents a plan before editing"),
         ("Auto", "Auto , teach auto mode"),
         ("Auto", "Auto Claude handles permission decisions"),
         ("Manual", "Manual Always ask before making changes"),
@@ -1017,6 +1130,9 @@ func executeClaude(_ request: ClaudeRequest) throws -> ProviderState {
     // workflow launch, approval requests, or remote controls.
     guard captured.state.capabilities.contains(request.operation) else {
         throw ControlError.failed("UNSUPPORTED", "UNAVAILABLE")
+    }
+    if request.operation == "permission-cycle", claudePicker(captured.snapshot, kind: "permission") == nil {
+        return try cycleRemotePermission(captured, target: request.target)
     }
     if let extra = try executeClaudeExtra(request, captured: captured) { return extra }
     if ["new-chat", "workflow"].contains(request.operation) {
@@ -1247,6 +1363,21 @@ func runProviderAction(_ action: String, requested: String?) {
             if matches.count == 1 { state.contextUsedTokens = claudeLocalContext(matches[0], home: home) }
             emit(ControlResult(providerState: state, ok: true, action: action, requested: nil, model: nil, effort: claudeLocalContextLastSource, message: "Local context fixture"), exitCode: 0)
         }
+        if fixture["kind"] == "toolbar" {
+            func node(_ role: String, _ label: String, _ parent: Int?, hidden: Bool = false) -> ElementInfo {
+                ElementInfo(element: AXUIElementCreateSystemWide(), role: role, title: label, description: label, value: label, help: "", elementFrame: nil, enabled: true, hidden: hidden, selected: false, parentIndex: parent, depth: 1)
+            }
+            let bar = fixture["outside"] == "true" ? 0 : 1
+            let hidden = fixture["hidden"] == "true"
+            var elements = [node("AXWindow", "", nil), node("AXGroup", "", 0), node("AXPopUpButton", "Model: Opus 5 High", 1), node("AXGroup", "", bar), node("AXStaticText", "Permission mode: " + (fixture["current"] ?? "Bypass permissions"), 3), node("AXPopUpButton", fixture["environment"] ?? "Environment: Remote Control", bar, hidden: hidden), node(fixture["role"] ?? "AXPopUpButton", fixture["text"] ?? "Context 125.0K / 500K (25%)", bar, hidden: hidden)]
+            if fixture["duplicate"] == "true" { elements += Array(elements.suffix(2)) }
+            let toolbar = claudeToolbar(AXSnapshot(elements: elements, query: NeutralAXQuery(nodes: neutralNodes(from: elements))))
+            var state = ProviderState()
+            state.permission = toolbar.permission
+            state.contextUsedPercent = toolbar.context
+            if toolbar.remote { state.capabilities.append("permission-cycle") }
+            emit(ControlResult(providerState: state, ok: true, action: action, requested: nil, model: nil, effort: nil, message: "Claude toolbar fixture"), exitCode: 0)
+        }
         if fixture["kind"] == "context-card" {
             func node(_ role: String, _ title: String, _ parent: Int?, hidden: Bool = false) -> ElementInfo {
                 ElementInfo(element: AXUIElementCreateSystemWide(), role: role, title: title, description: "", value: "", help: "", elementFrame: nil, enabled: true, hidden: hidden, selected: false, parentIndex: parent, depth: parent == nil ? 0 : 1)
@@ -1361,7 +1492,8 @@ func runProviderAction(_ action: String, requested: String?) {
             var result = ControlResult(ok: true, action: action, requested: nil, model: nil, effort: nil, message: "Claude usage label fixture")
             var state = ProviderState()
             state.weeklyUsedPercent = usage.weekly; state.weeklyBucket = usage.bucket; state.contextUsedPercent = usage.context
-            state.usageUsedPercent = usage.used; state.usagePeriod = usage.period; state.usageBucket = usage.bucket
+            state.usageUsedPercent = usage.used; state.usageResetLabel = usage.reset
+            state.usagePeriod = usage.period; state.usageBucket = usage.bucket
             state.usageAvailability = usage.used == nil ? "unavailable" : "ready"
             result.providerState = state
             emit(result, exitCode: 0)
@@ -1372,6 +1504,7 @@ func runProviderAction(_ action: String, requested: String?) {
         let session = claudeCodeSessionId(fixture["url"] ?? "")
         let label = fixture["kind"] == "permission-next"
             ? claudeNextPermission(current: fixture["text"] ?? "", offered: (fixture["choices"] ?? "").components(separatedBy: "|"))
+            : fixture["kind"] == "permission-parent" ? claudePermissionParent(fixture["text"] ?? "")
             : fixture["kind"] == "control-label" ? claudeNormalized(fixture["text"] ?? "") : fixture["kind"] == "permission-row"
             ? claudePermissionMenuLabel(fixture["text"] ?? "")
             : claudePickLabel(fixture["text"] ?? "", kind: fixture["kind"] ?? "")

@@ -702,13 +702,15 @@ export class CodexStore {
       : unavailable(this.#liveComposerUnavailableReason, now);
   }
 
-  permissionAvailability(): Availability<CodexApprovalMode> {
+  permissionAvailability(): Availability<CodexApprovalMode | "cycle"> {
     const now = Date.now();
     const composer = this.liveComposerAvailability();
     if (composer.state === "unavailable") return composer;
     return composer.value.approvalMode
       ? ready(composer.value.approvalMode, now)
-      : unavailable("not-exposed", now);
+      : composer.value.approvalMenuOnly
+        ? ready("cycle", now)
+        : unavailable("not-exposed", now);
   }
 
   async refreshLiveComposer(force = false): Promise<void> {
@@ -819,7 +821,14 @@ export class CodexStore {
         postRead.conversationId !== threadId ||
         postRead.conversationId !== cycle.conversationId ||
         postRead.rendererWindowId !== cycle.rendererWindowId ||
-        postRead.approvalMode !== cycle.approvalMode ||
+        // Compact mode was verified by re-opening the menu in the native
+        // transaction. Passive reads expose only the button on that same task.
+        (postRead.approvalMode !== cycle.approvalMode &&
+          !(
+            cycle.approvalMenuOnly &&
+            postRead.approvalMenuOnly &&
+            !postRead.approvalMode
+          )) ||
         this.#resolveFocusedThreadId() !== threadId ||
         generation !== this.#liveComposerGeneration
       ) {

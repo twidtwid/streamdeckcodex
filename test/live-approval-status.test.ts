@@ -22,6 +22,36 @@ function snapshot(id: string, status: AgentSnapshot["status"]): AgentSnapshot {
 }
 
 describe("focused native approval status", () => {
+  it("only accepts an icon-only post-read with matching menu verification", async () => {
+    const state = {
+      pendingInput: false,
+      conversationId: "focused",
+      rendererWindowId: "a",
+      approvalMenuOnly: true,
+    };
+    for (const verified of [true, false]) {
+      const store = new CodexStore({
+        activeThreadId: () => "focused",
+        liveComposerReader: async () => state,
+        approvalCycler: async () => ({
+          ...state,
+          approvalMode: "ask",
+          approvalMenuOnly: verified,
+        }),
+      });
+      await store.refreshLiveComposer();
+      expect(store.permissionAvailability()).toMatchObject({
+        state: "ready",
+        value: "cycle",
+      });
+      if (verified)
+        await expect(store.cycleLiveComposerApprovalMode()).resolves.toBe(
+          "ask",
+        );
+      else
+        await expect(store.cycleLiveComposerApprovalMode()).rejects.toThrow();
+    }
+  });
   it("reuses one fresh snapshot across consumers, then reads on the next cadence", async () => {
     let now = 10_000;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => now);

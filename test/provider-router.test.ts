@@ -440,6 +440,45 @@ describe("shared action adapter", () => {
     expect(image).toContain("COMPACTION");
     expect(image).not.toContain("CACHED");
   });
+  it("shows the real reset countdown across a quick app switch and retires it at reset", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 20, 20, 0));
+      Object.assign(fake.observation, {
+        usageAvailability: "ready",
+        usageUsedPercent: 25,
+        usagePeriod: "Weekly",
+        usageResetLabel: "Mon 1:00 PM",
+      });
+      const { router } = action("claude-weekly", {
+        kind: "claude-weekly",
+        provider: "claude",
+      });
+      const key = new FakeStreamDeckAction({});
+      const svg = () =>
+        Buffer.from(
+          (
+            key.calls.filter((c) => c.method === "setImage").at(-1)!
+              .value as string
+          ).split(",")[1]!,
+          "base64",
+        ).toString();
+      await router.onWillAppear(keyEvent(key));
+      expect(svg()).toContain(">RESET 17H</text>");
+      fake.observation = { foreground: "codex" };
+      await observeProviders();
+      await router.refreshAll();
+      expect(svg()).toContain(">RESET 17H</text>");
+      vi.setSystemTime(new Date(2026, 11, 20, 22, 0));
+      await router.refreshAll();
+      expect(svg()).toContain(">CACHED 15H</text>");
+      vi.setSystemTime(new Date(2026, 11, 21, 13, 1));
+      await router.refreshAll();
+      expect(svg()).not.toContain(">75%</text>");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("keeps the last Claude weekly value visible after Claude moves to the background", async () => {
     fake.observation.weeklyUsedPercent = 32;
     fake.observation.weeklyBucket = "Fable";

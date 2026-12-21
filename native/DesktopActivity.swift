@@ -86,6 +86,14 @@ func desktopRouteState(_ text: String) -> DesktopRouteState {
     return DesktopRouteState(observed: observed, threadId: !malformed && owners.count == 1 ? selected : nil, cursor: latest)
 }
 
+// The companion overlay has an image and structural nodes only. Never
+// ignore a second document, editable window or ambiguous empty tree.
+func imageOnlyCompanion(_ roles: [String]) -> Bool {
+    let allowed: Set<String> = ["AXWindow","AXGroup","AXScrollArea","AXWebArea","AXImage"]
+    return roles.first == "AXWindow" && roles.filter { $0 == "AXImage" }.count == 1
+        && roles.filter { $0 == "AXWebArea" }.count == 1 && roles.allSatisfy(allowed.contains)
+}
+
 func singleComposerWindowIdentity(_ app: NSRunningApplication) -> String? {
     guard isCodexFrontmost(app) else { return nil }
     let root = AXUIElementCreateApplication(app.processIdentifier)
@@ -93,7 +101,10 @@ func singleComposerWindowIdentity(_ app: NSRunningApplication) -> String? {
     let windows = attribute(root, kAXWindowsAttribute as CFString) as? [AXUIElement] ?? []
     let contentWindows = windows.filter {
         guard let frame = captureAXSnapshot($0, maximumDepth: 0).elements.first?.elementFrame else { return false }
-        return frame.width >= 320 && frame.height >= 200
+        guard frame.width >= 320 && frame.height >= 200 else { return false }
+        if sameElement($0, focused) { return true }
+        let roles = captureAXSnapshot($0, maximumDepth: maximumCodexWindowTraversalDepth).elements.map { $0.role }
+        return !imageOnlyCompanion(roles)
     }
     desktopActivityDiagnostic("content windows=\(contentWindows.count)")
     guard contentWindows.count == 1, sameElement(contentWindows[0], focused) else { return nil }
@@ -121,7 +132,14 @@ func desktopViewSelection(_ text: String, launchedAt: TimeInterval?) -> (id: Str
     if let launchedAt {
         let lines = text.split(separator: "\n")
         if let startup = lines.prefix(40).first(where: { $0.contains(" info Launching app ") }) {
-            guard abs(witnessTimestamp(String(startup), fallback: 0) - launchedAt) < 10 else { return nil }
+            let delta = witnessTimestamp(String(startup), fallback: 0) - launchedAt
+            // Cold Electron launches can log startup well after the process
+            // was created. Only an explicit, later owner sync proves the route.
+            if abs(delta) >= 10 {
+                guard delta >= 10, delta < 60, route.threadId != nil,
+                      let sync = lines.last(where: { $0.contains(desktopOwnerSync) }),
+                      witnessTimestamp(String(sync), fallback: 0) >= launchedAt + delta else { return nil }
+            }
         } else {
             guard let sync = lines.first(where: { $0.contains(desktopOwnerSync) }),
                   witnessTimestamp(String(sync), fallback: 0) >= launchedAt else { return nil }

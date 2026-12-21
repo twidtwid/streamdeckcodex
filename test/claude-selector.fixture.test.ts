@@ -196,6 +196,87 @@ describe("Claude native selector policy", () => {
   ])("reads Fast from %s", (text, expected) => {
     expect(fixture({ kind: "fast-label", text }).model).toBe(expected);
   });
+  it.each([
+    [
+      "Auto Runs what it judges lower-risk, blocks the rest, rarely asks",
+      "Auto",
+    ],
+    ["Manual Asks before edits and most commands", "Manual"],
+    [
+      "Accept edits Edits and deletes project files without asking",
+      "Accept edits",
+    ],
+    ["Plan Explores and presents a plan before editing", "Plan"],
+  ])("recognizes Remote Control permission row %s", (text, expected) => {
+    expect(fixture({ kind: "permission-row", text }).model).toBe(expected);
+    expect(
+      fixture({
+        kind: "permission-parent",
+        text: "Permission mode " + expected,
+      }).model,
+    ).toBe(expected);
+  });
+  it("never treats arbitrary menu content as the selected permission", () => {
+    expect(
+      fixture({
+        kind: "permission-parent",
+        text: "Permission mode Auto (example)",
+      }).model,
+    ).toBeUndefined();
+    expect(
+      fixture({ kind: "permission-parent", text: "Auto" }).model,
+    ).toBeUndefined();
+  });
+  it("reads the separate context popup and the Remote Control permission status", () => {
+    expect(fixture({ kind: "toolbar" }).providerState).toMatchObject({
+      contextUsedPercent: 25,
+      permission: "Bypass permissions",
+      capabilities: ["permission-cycle"],
+    });
+    expect(
+      fixture({
+        kind: "toolbar",
+        current: "Auto",
+
+        text: "Context 0 / 1M (0%)",
+      }).providerState,
+    ).toMatchObject({
+      contextUsedPercent: 0,
+      permission: "Auto",
+      capabilities: ["permission-cycle"],
+    });
+  });
+  it.each([
+    { hidden: "true" },
+    { outside: "true" },
+    { duplicate: "true" },
+    { text: "Context 22K / 400K (101%)" },
+    { text: "Context 22K / 400K (5%) unrelated" },
+    { role: "AXStaticText" },
+  ])("refuses untrusted toolbar context %j", (input) => {
+    expect(
+      fixture({ kind: "toolbar", ...input }).providerState.contextUsedPercent,
+    ).toBeUndefined();
+  });
+  it.each([
+    { hidden: "true" },
+    { outside: "true" },
+    { duplicate: "true" },
+    { environment: "Environment: SSH" },
+    { environment: "Environment: Remote Control clone" },
+  ])("does not authorize a non-unique Remote Control toolbar %j", (input) => {
+    expect(
+      fixture({ kind: "toolbar", ...input }).providerState.capabilities,
+    ).not.toContain("permission-cycle");
+  });
+  it("keeps the exact weekly reset time for the key countdown", () => {
+    expect(
+      fixture({
+        kind: "usage",
+        text: "Usage: Weekly · all models: 25%, Resets Mon 1:00 PM",
+      }).providerState.usageResetLabel,
+    ).toBe("Mon 1:00 PM");
+  });
   it("reads only the Context card total, never category percentages", () => {
     expect(fixture({ kind: "context-card" }).providerState).toMatchObject({
       contextUsedPercent: 18,
