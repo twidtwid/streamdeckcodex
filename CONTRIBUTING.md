@@ -44,6 +44,10 @@ or relabeling a key means editing the contract and running
 `npm run profile:generate` so every device profile is regenerated; `check`
 fails if the generated sources are stale.
 
+After updating `lucide-static`, run `npm run icons:lucide` and `npm run icons:static`.
+Review and commit any changes to the key glyphs and action icons with the
+lockfile. Run `npm run generated:check` to verify both sets of assets.
+
 Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing chat targeting, native
 Accessibility control, app-server transport, refresh scheduling, or process
 cleanup. Those boundaries carry the project's fail-closed guarantees.

@@ -1,6 +1,17 @@
-> **v0.3.0-beta.3: current desktop and SDK compatibility preview.** Updated for
-> Claude Desktop 5.11492.5, Codex/ChatGPT 26.1111.21308, and Stream Deck SDK 3.0.4.
-> Physical Mini/Plus acceptance of this candidate is pending; stable v0.2.4 is unchanged.
+# Stream Deck Codex Companion
+
+[![CI](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Control Codex on macOS with Stream Deck keys for chat status, commands,
+workflows, approvals, usage, and context. Stream Deck + adds four live dials.
+
+[Download stable v0.2.5 for Codex](https://github.com/twidtwid/streamdeckcodex/releases/tag/v0.2.5) ·
+[Install](#install-from-github) · [Find your device profile](#included-codex-profiles)
+
+> **v0.3.0-beta.3 development preview** adds Claude Code Desktop support.
+> This branch targets Claude Desktop 5.11492.5, Codex/ChatGPT 26.1111.21308,
+> and Stream Deck SDK 3.0.7. Physical Mini and Plus testing is pending for this build.
 > See the [research and capability matrix](docs/claude-integration-research.md).
 > See the [November compatibility record](docs/desktop-compatibility-2026-11.md) and
 > [complete sagan control audit](docs/sagan-control-audit-2026-11-14.md).
@@ -8,7 +19,7 @@
 > Every action offers **Codex**, **Claude Code**, or **Follow active app**.
 > Missing settings preserve Codex behavior. Opt-in `streamdeckai-*` profiles follow
 > the foreground supported app and label each control; `streamdeckcodex-*` profiles
-> retain their original bindings. Import the profile for your device explicitly.
+> retain their original bindings. Import shared profiles explicitly.
 > The plugin never switches or replaces a hand-built profile automatically.
 >
 > Claude targets the **Code** tab only. Claude controls require that app in front,
@@ -38,7 +49,7 @@ Claude Code **Projects** have separate support: the model dial selects the model
 actually offered by the project picker; the coordinator's effort is **Fixed**.
 Claude Context shows **AUTO / COMPACTION** when the project explicitly reports
 that behavior, and Claude Left reads its visible plan quota. Other Project
-Project controls remain unavailable. Project model changes
+controls remain unavailable. Project model changes
 verify the same project/window and unchanged draft before and after selection.
 
 Permission cycling includes every offered mode, including Bypass. Selecting Bypass
@@ -66,39 +77,29 @@ unexposed data is never represented as zero. These gaps do not alter Codex contr
 Anthropic removed the five-hour limit for verified Ultra accounts; weekly and Fable
 weekly limits remain. See [Ultra plan limits](https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan).
 
-# Stream Deck Codex Companion
-
-[![CI](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-Local Stream Deck controls for Codex and Claude Code Desktop on macOS. It provides live
-chat status, commands, workflows, approval mode, usage, and context on keys.
-Each supported Stream Deck family gets a layout sized for its physical keys.
-Stream Deck + also gets four live dials.
-
 This is an unofficial community project. It is not affiliated with or endorsed
 by OpenAI, Anthropic, Work Louder, Elgato, or Corsair, and it includes no proprietary
 OpenAI artwork or source.
 
 ![Stream Deck Codex Companion running on a Stream Deck +](assets/hardware/stream-deck-plus.jpg)
 
-> **Beta:** the Stream Deck + experience is hardware-tested. The Stream Deck,
-> Mini, Neo, and XL profiles pass automated and Elgato validation; their first
-> independent hardware test is still in progress.
+> **Hardware testing** covers earlier Stream Deck + builds. The Stream Deck,
+> Mini, Neo, and XL profiles pass automated checks and Elgato validation.
+> These button-only profiles remain in beta pending independent hardware tests.
 
 ## Install from GitHub
 
 Requirements:
 
 - macOS 13 or newer
-- [Codex desktop](https://openai.com/codex/) or Claude Desktop installed and signed in
+- [Codex desktop](https://openai.com/codex/) installed and signed in, or Claude Desktop for the preview
 - Stream Deck 7.1 or newer
 - Stream Deck, Stream Deck Mini, Stream Deck Neo, Stream Deck XL, or Stream
   Deck +; dials require Stream Deck +
 
-1. Open the repository's
-   [Releases](https://github.com/twidtwid/streamdeckcodex/releases) page.
-2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from the newest release.
+1. Choose a [release](https://github.com/twidtwid/streamdeckcodex/releases).
+   Stable v0.2.5 includes Codex profiles. Claude Code requires a preview build.
+2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from that release.
 3. Double-click the downloaded file and approve installation in Stream Deck.
 4. Open Codex and select a chat, or select an existing Claude Code session and choose Claude Code in the action inspector.
 5. In **System Settings → Privacy & Security → Accessibility**, grant
@@ -118,18 +119,28 @@ on Live Controls, followed by Agents & Sessions, then the workflow pages. Mini
 splits sections across additional pages (twelve in total) to fit its six keys
 without dropping actions.
 
-If no profile appears, download and open the matching release asset:
+If no profile appears, open the asset for your exact model from the same release.
 
-| Hardware         | Manual profile asset                            |
-| ---------------- | ----------------------------------------------- |
-| Stream Deck      | `streamdeckcodex-stream-deck.streamDeckProfile` |
-| Stream Deck Mini | `streamdeckcodex-mini.streamDeckProfile`        |
-| Stream Deck Neo  | `streamdeckcodex-neo.streamDeckProfile`         |
-| Stream Deck XL   | `streamdeckcodex-xl.streamDeckProfile`          |
-| Stream Deck +    | `streamdeckcodex-plus.streamDeckProfile`        |
+| Hardware         | Keys (columns × rows) | Dials | Manual profile asset                            |
+| ---------------- | --------------------- | ----- | ----------------------------------------------- |
+| Stream Deck      | 5 × 3                 | —     | `streamdeckcodex-stream-deck.streamDeckProfile` |
+| Stream Deck Mini | 3 × 2                 | —     | `streamdeckcodex-mini.streamDeckProfile`        |
+| Stream Deck Neo  | 4 × 2                 | —     | `streamdeckcodex-neo.streamDeckProfile`         |
+| Stream Deck XL   | 8 × 4                 | —     | `streamdeckcodex-xl.streamDeckProfile`          |
+| Stream Deck +    | 4 × 2                 | 4     | `streamdeckcodex-plus.streamDeckProfile`        |
 
-For the opt-in shared profiles, replace `streamdeckcodex-` with `streamdeckai-`
-in the asset names above. These are the new **Codex + Claude Master** profiles,
+**Neo and Plus** both have eight keys. The Neo profile uses only the keys
+and leaves the Infobar unchanged. The Plus profile also maps the four dials.
+
+**Corsair GALLEON 100 SD** has [12 keys and two dials](https://docs.elgato.com/streamdeck/sdk/guides/devices/#galleon-100-sd).
+There is no bundled Galleon profile. If the Stream Deck app recognizes the
+keyboard, try placing individual actions in a new profile for that device.
+Galleon controls have not been verified on macOS.
+
+### Shared profiles in the preview
+
+For builds that include `streamdeckai-*` assets, replace `streamdeckcodex-`
+with `streamdeckai-` in the filenames above. These are the **Codex + Claude Master** profiles,
 with separate Live controls, Workspace, and Workflow pages. Every page reserves
 its last two keys for Previous and Next, including Mini. Plus keeps Workflows,
 Actions, Model, and Effort on its four dials. The four quota/context keys remain
@@ -142,7 +153,7 @@ The five original Codex archives and existing hand-built profiles are preserved.
 Master profiles have distinct identities and import separately; they never
 replace or automatically switch an existing profile.
 
-The following layout descriptions describe the full Codex capabilities.
+### Codex profile layout
 
 Live Controls contains FAST, Permissions, PTT, Quota, YEET, New Project,
 Compact, and Context. Agents & Sessions contains six live chat slots, New Chat,
@@ -312,7 +323,7 @@ matching reason code:
 
 ### No profile appeared
 
-Open the matching `.streamDeckProfile` release asset from the table above. If
+Open the [matching profile](#included-codex-profiles) from your release. If
 the model-specific profile still does not appear, confirm the Stream Deck App
 recognizes the device, then include its exact model in a beta bug report.
 
