@@ -1,5 +1,7 @@
 # Desktop compatibility refresh — 2026-11-14
 
+> Historical test record. For current setup, targeting and permission modes, see [macOS runtime and controls](macos-26.md).
+
 Local beta: v0.3.0-beta.3, continuing the existing Claude integration worktree.
 No repository rename, profile replacement, credential access, hooks, or model API
 calls are part of this update.
@@ -7,7 +9,7 @@ calls are part of this update.
 ## Versions and sources
 
 Installed applications inspected: Claude 5.11492.5, Codex/ChatGPT 26.1111.21308,
-Stream Deck 7.5.1 (22901) on sagan; 7.6.1 was offered but not installed during QA. Dependency versions checked against the npm registry on
+Stream Deck 7.5.1 (22901); 7.6.1 was offered but not installed during QA. Dependency versions checked against the npm registry on
 2026-11-14: Stream Deck SDK 3.0.4, Elgato CLI 1.10.4, Vitest 5.1.0, TypeScript
 7.0.2, esbuild 0.28.2, Prettier 3.10.1, lucide-static 1.73.0, opentype.js 2.0.0,
 ws 8.23.0, and @types/node 26.6.6. Runtime remains Node 24 and minimum Stream
@@ -69,9 +71,9 @@ paths remain available for earlier desktop versions.
 
 Multiple content windows and split composers remain unavailable. Missing, truncated,
 oversized or otherwise incomplete process history fails closed. No clipboard or
-private remote API is used. The full sagan audit cycled permissions and tested
+private remote API is used. The full audit cycled permissions and tested
 actual Allow once and Deny cards, all eight session keys, and the navigator dial.
-See the [complete control audit](sagan-control-audit-2026-11-14.md) for current
+See the [complete control audit](control-audit-2026-11-14.md) for current
 results and distinctions between supported, unsupported and unqualified surfaces.
 
 ## Earlier validation record (superseded by full live audit)
@@ -120,7 +122,7 @@ Software event-harness results are not physical button testing.
 ## Local installation
 
 Loaded through the existing Stream Deck development link on 2026-11-14. The
-running plugin reports manifest version 0.3.0.3 on Stream Deck 7.5.1 (22901) on sagan; 7.6.1 was offered but not installed during QA.23033 using
+running plugin reports manifest version 0.3.0.3 on Stream Deck 7.5.1 (22901); 7.6.1 was offered but not installed during QA. Tested using
 its bundled Node 24.22.1. Focus, permissions, context, model, effort, usage and
 input all reached ready after startup. Switching to Claude selected its SSH Code
 session and exposed Fable 5.2 / High / Weekly Fable usage; empty context stayed
@@ -224,4 +226,4 @@ acceptance after this fix remains distinct from the successful SDK event replay.
 
 ## Final expanded audit
 
-See the [November 14–15 control audit](sagan-control-audit-2026-11-14.md) for expanded Local/SSH/Cloud coverage, persistent reset inventory, stale context display, guarded Claude PTT, removed shared controls, and the five new Master profile archives. Historical counts above describe earlier intermediate builds.
+See the [November 14–15 control audit](control-audit-2026-11-14.md) for expanded Local/SSH/Cloud coverage, persistent reset inventory, stale context display, guarded Claude PTT, removed shared controls, and the five new Master profile archives. Historical counts above describe earlier intermediate builds.

@@ -1,8 +1,10 @@
-# Sagan connected control audit — November 14–15, 2026
+# Connected control audit — November 14–15, 2026
 
-Status: software and installed-profile qualification completed. Expanded Local, genuine SSH, and classic Cloud coverage supersedes the earlier limited adapter audit. The updated beta and separate Plus/Mini Masters are installed on sagan; no public release has been made.
+> Historical test record. For current setup, targeting and permission modes, see [macOS runtime and controls](macos-26.md).
 
-Environment: sagan, ChatGPT 26.1111.21308, Claude 5.11492.5, Stream Deck 7.5.1 (22901), Plus and Mini. Source baseline d3960ec plus preserved beta.3 development changes. GUI tests and installation occur only on sagan. Existing profiles are preserved; separate QA copies of the hand-built layouts are used.
+Status: software and installed-profile qualification completed. Expanded Local, genuine SSH, and classic Cloud coverage supersedes the earlier limited adapter audit. The updated beta and separate Plus/Mini Masters are installed; no public release has been made.
+
+Environment: ChatGPT 26.1111.21308, Claude 5.11492.5, Stream Deck 7.5.1 (22901), Plus and Mini. Source baseline d3960ec plus preserved beta.3 development changes. GUI tests and installation occur on the test Mac. Existing profiles are preserved; separate QA copies of the hand-built layouts are used.
 
 ## Evidence standard
 
@@ -94,5 +96,5 @@ The final package SHA-256 is `97c6d5ee883000138f3f6d12d3f426a5b123d93120b110d5bf
 
 ## References
 
-- [ChatGPT/Codex commands](https://learn.chatgpt.com/docs/reference/commands), reviewed November 14, 2026 and compared with sagan's actual controls.
+- [ChatGPT/Codex commands](https://learn.chatgpt.com/docs/reference/commands), reviewed November 14, 2026 and compared with the tested controls.
 - [Claude Desktop reference](https://code.claude.com/docs/en/desktop), reviewed November 14, 2026 and compared with Local and Project surfaces.

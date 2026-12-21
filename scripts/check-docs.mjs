@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -7,6 +7,9 @@ const packageJson = JSON.parse(
 );
 const documents = [
   "README.md",
+  ...readdirSync(resolve(root, "docs"))
+    .filter((name) => name.endsWith(".md"))
+    .map((name) => "docs/" + name),
   "ARCHITECTURE.md",
   "CONTRIBUTING.md",
   "QA.md",

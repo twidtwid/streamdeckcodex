@@ -83,6 +83,6 @@ or endorsed by OpenAI, Elgato, or Corsair.
 
 ## Current prerelease: Claude Code and Master profiles
 
-The 0.3.0 prerelease adds Claude Desktop Code Local, SSH, and classic Cloud controls to the same plugin. Supported controls vary by surface; see the [live acceptance matrix](../docs/sagan-control-audit-2026-11-14.md). Ordinary Claude Chat and Cowork are outside scope. No API key, hooks, or companion service is required.
+The 0.3.0 prerelease adds Claude Desktop Code Local, SSH, and classic Cloud controls to the same plugin. Supported controls vary by surface; see the [live acceptance matrix](../docs/control-audit-2026-11-14.md). Ordinary Claude Chat and Cowork are outside scope. No API key, hooks, or companion service is required.
 
 Five opt-in Codex + Claude Master profiles provide fixed provider quota/context keys, foreground-app controls, and Previous/Next keys on every page. Plus adds Workflows, Actions, Model, and Effort dials. Original Codex archives and user profiles remain intact. Workflow buttons prepare an unsent draft; they do not automatically execute publication, Git, or shell operations.
