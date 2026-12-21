@@ -1,14 +1,16 @@
 # Claude Code Desktop integration research
 
-> Historical test record. For current setup, targeting and permission modes, see [macOS runtime and controls](macos-26.md).
+> Historical test record. This work predates the Antigravity keys.
+> For DeckMeter v0.3.1, see the [Claude Code, Codex and Antigravity layout](../README.md#build-a-33-layout)
+> and [current desktop controls](macos-26.md#desktop-targeting).
 
-Reviewed 2026-09-05. Baseline: plugin v0.2.4; installed Claude Desktop
+Reviewed 2026-09-05. Tested Claude Desktop
 1.46388.4 on macOS. This document distinguishes source inspection, synthetic
 tests, and live acceptance. A passing fixture is not evidence of hardware acceptance.
 
-**Update reviewed 2026-11-15:** the current combined picker, independent Ultracode
+**Update reviewed 2026-11-15:** the November combined picker, independent Ultracode
 toggle, Fast labels, Context card and quota semantics supersede the September
-observations below. See the [current compatibility and QA record](desktop-compatibility-2026-11.md)
+observations below. See the [November compatibility and QA record](desktop-compatibility-2026-11.md)
 for Claude 5.11492.5, Codex/ChatGPT 26.1111.21308 and SDK 3.0.4. Historical observations
 remain here to explain the retained legacy selectors.
 
@@ -70,7 +72,7 @@ Accessibility actions, use documented shortcuts only with foreground/target proo
 inspect offered options, and verify the observed result. Never infer success from
 successful input delivery. Do not click absolute screen coordinates in production.
 
-## Feature evidence and acceptance matrix
+## September feature evidence and acceptance matrix (superseded)
 
 Every Claude operation requires foreground Code, one focused window, one composer,
 a content-root Code session URL, and unique matching Desktop metadata. Titles and
@@ -94,9 +96,9 @@ window/process and environment. An unrecognized route or environment fails close
 | Compact / Files / side chat / skills | Requires feature-specific surface and result proof                                                   | Unsupported                                                                                                  |
 | PTT                                  | Visible recording control; hold/release equivalent not yet validated                                 | Unsupported; no global dictation fallback                                                                    |
 
-Ordinary Cloud sessions remain unsupported. The November Project exception below
-qualifies only its model picker and displayed telemetry. Local and SSH native transactions passed separately;
-physical hardware acceptance is pending for this prerelease.
+The September run covered native Local and SSH transactions. The later
+[November audit](control-audit-2026-11-14.md) added classic Cloud coverage
+and supersedes the early matrix above.
 
 ### Live observations after the approved reload
 
@@ -121,12 +123,12 @@ and a Local session. These observations supersede the initial blank-window block
   description High. Increment produced Extra (3); decrement restored High (2).
   The helper derives offered numeric positions from the accessible range, uses
   Increment/Decrement, and verifies both position and selected description.
-  Beta 1 used ordinal previews. Beta 2 verifies and displays the six named levels.
+  The first test used ordinal previews. The follow-up verified six named levels.
 - Permission menu rows contain a primary mode label and descriptive text. The
   helper reads exact mode labels from each row's child text. Visible Local choices
   were Auto, Manual, Accept edits, Plan and Bypass permissions. Native cycling
   verified Auto → Manual → Accept edits → Plan → Auto. Bypass opened an additional
-  confirmation, which was cancelled during beta 1. Beta 2 handles that exact dialog
+  confirmation, which was cancelled in the first test. The follow-up handled that dialog
   after an explicit Bypass selection, with target and draft checks.
 - Opus 5 exposed an Enable fast mode checkbox in its model menu. A UI test turned
   it on and off and verified both the checkbox and Fast mode status. Fable 5.1 did
@@ -156,11 +158,9 @@ Only known local session metadata is read; no credential files, Keychain access,
 private API calls, application patches, transcript writes, or hooks are installed.
 Diagnostics must exclude prompts, account IDs, and local paths from public artifacts.
 
-Before stable release: qualify physical Mini and Plus controls and all generated
-layouts, including legacy and mixed hand-built profiles. Native Local/SSH acceptance
-is recorded above; Cloud and other unproven combinations stay disabled. Wrong-target
-mutations and Codex regressions block publishing. The stable installed plugin remains
-unchanged while this prerelease is offered for hardware acceptance.
+At this stage, physical Mini and Plus controls and mixed profiles needed
+separate qualification. See the [hardware record](../CONTRIBUTING.md#hardware-credits)
+and [current acceptance checklist](../QA.md).
 
 ### Repeatable native acceptance
 
@@ -197,7 +197,7 @@ The console-session guard rejects locked, off-console and unavailable desktop
 states before provider targeting or input. It was verified against a locked desktop,
 which returned `LOCKED` without a target. Automatic unlock is not part of the plugin.
 
-### Beta 2 effort and permission follow-up
+### September effort and permission follow-up
 
 Reviewed 2026-09-06 against the same installed Desktop version. The numeric menu
 shortcuts in the [Desktop reference](https://code.claude.com/docs/en/desktop#keyboard-shortcuts)

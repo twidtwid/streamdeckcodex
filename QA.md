@@ -1,10 +1,23 @@
 # Release acceptance
 
-For the [macOS plugin](docs/macos-26.md), also verify the installed helper signature,
-Accessibility after restart, usage snapshot freshness and all nine provider keys.
-Check Claude credit views including zero, the countdown after switching apps and the
-Remote Control submenu. Check Codex context in a Codex conversation and refusal
-in an ordinary Chat tab. Record any hardware or surfaces left untested.
+## Three-provider hardware checks
+
+Follow the [macOS setup](docs/macos-26.md) and build the [nine-key grid](README.md#build-a-33-layout).
+Check the installed helper signature and Accessibility after restart. Use
+disposable conversations for mode changes. Record and restore the initial
+mode. Stop if a change would grant access you haven't approved.
+
+| Stripe               | Usage                                                                                 | Context                                                                                     | Permissions                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Claude Code · peach  | Cycle allowance and both reset credit views. Check zero and the background countdown. | Refresh the visible reading. Check local tokens used separately.                            | In Remote Control, verify the change under Add → Permission mode.                             |
+| Codex · cyan         | Toggle capacity and reset credits. If using the macOS 26 agent, check snapshot age.   | Verify the selected Codex chat and refusal in an ordinary Chat tab.                         | Check the focused composer after each press.                                                  |
+| Antigravity · violet | Cycle through the available weekly and five-hour groups and back to the first.        | View another conversation, finish a turn and refresh. Close the app and check for NOT OPEN. | Reopen one composer and check the next offered preset. Verify refusal with ambiguous targets. |
+
+Antigravity usage and context must stay read-only. Test its dedicated keys
+separately from the shared Claude Code and Codex profiles. Record device,
+app versions and untested surfaces with the [hardware credits](CONTRIBUTING.md#hardware-credits).
+
+## Codex profile acceptance
 
 This is the release gate for the connected Stream Deck Plus profile. A source
 pass is necessary but not sufficient: release also requires exact installed
@@ -137,10 +150,9 @@ may summarize the verified device model, software versions, postconditions, and
 restoration result, but must not include device serials, task identifiers,
 private paths, Codex logs, or account data.
 
-## Claude development acceptance
+## Claude Code acceptance
 
-The Claude integration passed native Local and SSH acceptance. The 0.3.1
-release carries forward the outstanding physical hardware checks. For further testing, use an idle
+The Claude integration passed native Local and SSH acceptance. For repeat testing, use an idle
 Code session with a recognizable project and empty draft. Validate
 Local, SSH and Cloud separately. Record installed Claude version and supported
 capabilities in the research matrix. Exercise duplicate titles, multiple windows,
@@ -160,8 +172,10 @@ The complete Local and SSH replays passed on 2026-09-06 after fixing the metadat
 see `docs/claude-integration-research.md`. Locked desktops must return `LOCKED`
 without a Claude target. Record Mini and Plus hardware results separately from the automated tests.
 
-For beta 2, verify named effort previews including Ultracode, a full five-mode cycle,
-Bypass → Plan → Bypass, and a Plan exit with no plugin history. The permission-cycle
+On current pickers, verify effort changes preserve the independent Ultracode
+toggle. On older sliders, check all six named effort levels. Where Bypass is
+offered, verify the full cycle, Bypass → Plan → Bypass and a Plan exit with
+no plugin history. The permission-cycle
 test includes Bypass and may accept Claude's first-use workspace confirmation;
 Claude remembers that consent even after the test restores the original mode.
 Also verify that a recreated composer after that specific confirmation is accepted

@@ -1,10 +1,12 @@
 # Connected control audit — November 14–15, 2026
 
-> Historical test record. For current setup, targeting and permission modes, see [macOS runtime and controls](macos-26.md).
+> Historical test record. This work predates the Antigravity keys.
+> For DeckMeter v0.3.1, see the [Claude Code, Codex and Antigravity layout](../README.md#build-a-33-layout)
+> and [current desktop controls](macos-26.md#desktop-targeting).
 
-Status: software and installed-profile qualification completed. Expanded Local, genuine SSH, and classic Cloud coverage supersedes the earlier limited adapter audit. The updated beta and separate Plus/Mini Masters are installed; no public release has been made.
+Status: software and installed-profile qualification completed. Expanded Local, genuine SSH, and classic Cloud coverage supersedes the earlier limited adapter audit. The test used separate Plus and Mini profiles.
 
-Environment: ChatGPT 26.1111.21308, Claude 5.11492.5, Stream Deck 7.5.1 (22901), Plus and Mini. Source baseline d3960ec plus preserved beta.3 development changes. GUI tests and installation occur on the test Mac. Existing profiles are preserved; separate QA copies of the hand-built layouts are used.
+Environment: ChatGPT 26.1111.21308, Claude 5.11492.5, Stream Deck 7.5.1 (22901), Plus and Mini. Source baseline d3960ec plus local development changes. GUI tests and installation occur on the test Mac. Existing profiles are preserved; separate QA copies of the hand-built layouts are used.
 
 ## Evidence standard
 
@@ -57,7 +59,7 @@ A genuine SSH session was created using the test Mac's SSH connection and an iso
 | Context                            | Exact-chat reading; old values marked CACHED            | Current Context card; missing readings never zero                       | Current Context card                                      | Explicit automatic compaction |
 | Health                             | All eight views                                         | Capability status                                                       | Capability status                                         | Limited-capability status     |
 
-There is no separate Stop action in the published catalog. Send is not relabeled as Stop. Cloud new-session/workflow creation verifies the visible Environment card, one repository, and the new draft’s repository/environment. Draft identity also includes the branch selected by the new-session composer. Multi-repository or hidden/unexposed destination evidence remains unavailable. Local/SSH workflows preserve the current folder. All workflows leave the prompt unsent. Existing Codex-only action IDs remain available for saved user profiles.
+There is no separate Stop action in the published catalog. Send is not relabeled as Stop. Cloud new-session/workflow creation verifies the visible Environment card, one repository, and the new draft’s repository/environment. Draft identity also includes the branch selected by the new-session composer. Multi-repository or hidden/unexposed destination evidence remains unavailable. Local/SSH workflows preserve the current folder. All workflows leave the prompt unsent. Existing Codex action IDs remain available for saved user profiles.
 
 ## Additional fixes after the first audit
 

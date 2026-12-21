@@ -6,6 +6,18 @@ See [DeckMeter support](https://deckmeter.dev/support.html) for help with
 installation. The [privacy policy](https://deckmeter.dev/privacy.html) describes
 how DeckMeter handles local data.
 
+## First run
+
+Install [DeckMeter v0.3.1](../README.md#install-from-github) and open the
+desktop app you want to use. Grant Accessibility once for the installed helper.
+Only Codex users with a stuck usage reading need the [LaunchAgent](#codex-usage-on-macos-26).
+
+| App                  | Open                                       | Permission action           |
+| -------------------- | ------------------------------------------ | --------------------------- |
+| Claude Code · peach  | Claude’s Code tab in front                 | Approval Mode → Claude Code |
+| Codex · cyan         | A Codex chat in ChatGPT                    | Approval Mode → Codex       |
+| Antigravity · violet | One conversation with the composer visible | Antigravity Permissions     |
+
 ## Accessibility
 
 **Installing the GitHub Release? Double-click the .streamDeckPlugin. You never
@@ -100,7 +112,7 @@ before signing in and reinstalling the job.
   bundled `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`.
   Other supported installations include the Codex app and Homebrew CLI.
   An explicit `STREAMDECK_CODEX_BIN` pins the executable.
-- **Claude** — Bring a Code session forward. In Remote Control, a Permissions
+- **Claude Code** — Bring a Code session forward. In Remote Control, a Permissions
   press uses **Add → Permission mode** and checks for **Auto**, **Manual**,
   **Accept edits** and **Plan**. A hidden menu can show **Cycle** until
   pressed. The one-way Auto shortcut cannot safely cycle modes.
@@ -111,6 +123,13 @@ before signing in and reinstalling the job.
   credits → quota. Recent quota keeps the reset countdown in the background.
   Open **Settings → Usage** for exact balances, including zero. Cached balances
   and stale readings are labeled. Pressing the key never spends a reset.
+- **Antigravity** — Add the three dedicated keys from DeckMeter. Left cycles
+  through each model group's weekly and five-hour quota buckets when offered.
+  Context refreshes the estimate for the most recently viewed conversation.
+  Both use read-only requests to the app's local daemon. **NOT OPEN** means
+  DeckMeter couldn't find a running daemon. For **NO CHAT**, open a conversation
+  and wait for a turn to finish. Permissions uses Accessibility to select and
+  verify the next composer preset. Leave one composer visible if the key alerts.
 - **Nine-key layouts** — Use [the three-row grid](../README.md#build-a-33-layout)
   for quota, context and permissions. Peach identifies Claude, cyan Codex and
   violet Antigravity.

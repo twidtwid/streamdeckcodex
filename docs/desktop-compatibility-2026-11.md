@@ -1,8 +1,10 @@
 # Desktop compatibility refresh — 2026-11-14
 
-> Historical test record. For current setup, targeting and permission modes, see [macOS runtime and controls](macos-26.md).
+> Historical test record. This work predates the Antigravity keys.
+> For DeckMeter v0.3.1, see the [Claude Code, Codex and Antigravity layout](../README.md#build-a-33-layout)
+> and [current desktop controls](macos-26.md#desktop-targeting).
 
-Local beta: v0.3.0-beta.3, continuing the existing Claude integration worktree.
+Tested a local development build from the Claude integration worktree.
 No repository rename, profile replacement, credential access, hooks, or model API
 calls are part of this update.
 
@@ -52,7 +54,7 @@ Newer effort menus do not expose the independent Ultracode toggle as a dial
 level. Change it in Claude; effort selection preserves its state. Current context
 refresh requires the Session Details card to be exposed. The expanded Local, SSH, and Cloud results are recorded in the live audit below; capabilities are gated separately by environment.
 
-## Current Codex/ChatGPT targeting and controls
+## November Codex/ChatGPT targeting and controls
 
 The running app is ChatGPT 26.1111.21308 (bundle `com.openai.codex`). An older
 Codex.app is also installed but was not used for live acceptance. The app exposes
@@ -111,12 +113,12 @@ visible name remains Claude Left and its display follows the exposed quota.
   now three seconds instead of 1.2 seconds.
 - Packaged plugin version 0.3.0.3: archive integrity, 15 action registrations and
   all ten embedded profile archives validated. All ten archives are byte-for-byte
-  identical to beta 2. No installed profile was imported, replaced or switched.
+  identical to the preceding build. No installed profile was imported, replaced or switched.
 
-Physical Mini/Plus button acceptance remains pending. The all-key connected
-release gate also remains incomplete: send/compact/workflow/new-chat actions need
+This run left physical Mini and Plus acceptance open. The connected
+release gate was incomplete because send/compact/workflow/new-chat actions need
 isolated fixtures and proven cleanup before claiming a full hardware release.
-Cloud and unsupported Claude commands remain outside this beta's verified matrix.
+Cloud and unsupported Claude commands were outside this initial test matrix.
 Software event-harness results are not physical button testing.
 
 ## Local installation
@@ -126,7 +128,7 @@ running plugin reports manifest version 0.3.0.3 on Stream Deck 7.5.1 (22901); 7.
 its bundled Node 24.22.1. Focus, permissions, context, model, effort, usage and
 input all reached ready after startup. Switching to Claude selected its SSH Code
 session and exposed Fable 5.2 / High / Weekly Fable usage; empty context stayed
-empty. The prior beta 2 installer was retained locally for rollback. No public
+empty. The prior installer was retained locally for rollback. No public
 release or commit was made during this refresh.
 
 Post-reload observation exceeded two minutes with the same plugin process and no
@@ -182,7 +184,7 @@ The two credit types are kept distinct; scheduled reset times are not credit cou
 
 QA moved to the dedicated test Mac with both Mini and Plus attached. The copied
 working tree passed 713 tests, design/visual checks, manifest validation and
-packaging. Beta 3 is loaded there; the prior plugin installation is preserved.
+packaging. The test build ran alongside a backup of the prior installation.
 Post-reload logs remained free of warnings/errors for more than two minutes.
 
 After unlock, the native helper read 2 weekly resets and 1 Fable reset from the
@@ -199,7 +201,7 @@ After installation, more than 191 seconds of logs contained no warnings/errors;
 172 original saved-profile files were unchanged. Separately named copies of the
 existing Plus and Mini layouts were added and activated for hardware acceptance.
 The Plus preview shows the original fixed-provider keys and dial arrangement;
-physical input acceptance remains pending. No public release was made.
+physical input acceptance was still pending during this test.
 
 ## Project surface gap discovered in hardware acceptance
 

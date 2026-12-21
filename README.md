@@ -3,41 +3,91 @@
 [![CI](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Claude, Codex and Antigravity on Stream Deck for macOS.** See how much
-quota and context you have left and change permissions from the keys.
+**DeckMeter v0.3.1** puts Claude Code, Codex and Google Antigravity on your
+Stream Deck. See how much usage and context you have left. Press a key to
+change the permission mode in your conversation.
 
-![DeckMeter showing three provider columns and rows for usage, context and permissions](assets/social-preview.png)
+[**Download DeckMeter for Mac**](https://github.com/twidtwid/deckmeter/releases/download/v0.3.1/com.todd.streamdeckcodex.streamDeckPlugin)
+· [Release files and checksums](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.1)
+· [Support](https://deckmeter.dev/support.html)
+· [Privacy](https://deckmeter.dev/privacy.html)
 
-DeckMeter was formerly Stream Deck Codex. Existing profiles, action IDs and
-the Accessibility helper keep their original identifiers. The downloadable
-files still use `streamdeckcodex`.
+Free and open source. Requires macOS 13 or later, Stream Deck 7.1 or later
+and a signed-in desktop app. The installer includes a Developer ID-signed
+helper for Apple Silicon and Intel. You don't need an API key or a developer account.
 
-[**Download DeckMeter v0.3.1**](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.1)
-for macOS 13 or later. The free, open-source installer includes a Developer ID-signed
-helper for Apple Silicon and Intel. No Marketplace account is required.
+![DeckMeter showing Claude Code, Codex and Antigravity columns with rows for usage, context and permissions](assets/social-preview.png)
 
-[Website](https://deckmeter.dev) · [Support](https://deckmeter.dev/support.html) · [Privacy](https://deckmeter.dev/privacy.html)
+## Install from GitHub
 
-[Install](#install-from-github) · [Find your device profile](#included-codex-profiles)
+1. Double-click `com.todd.streamdeckcodex.streamDeckPlugin` and approve the
+   installation in Stream Deck. DeckMeter keeps the original Stream Deck Codex
+   plugin ID `com.todd.streamdeckcodex` so your saved actions still work.
+2. Give Stream Deck and the installed `codex-ui-control` helper access in
+   **System Settings → Privacy & Security → Accessibility**. Follow the
+   [one-time setup](docs/macos-26.md#accessibility) for the exact path.
+   Quit and reopen Stream Deck if it misses the change. You never need to sign anything.
+3. Open a **Code** session in Claude, a **Codex** conversation in ChatGPT
+   or a conversation in **Antigravity**. In Stream Deck, drag the matching
+   actions from **DeckMeter** onto your keys.
+4. Press a **Left** key to cycle usage views. If Codex Left stays cached on
+   macOS 26, try the [optional Codex usage helper](docs/macos-26.md#codex-usage-on-macos-26).
+   Claude Code and Antigravity work without it.
 
-> **DeckMeter v0.3.1** supports Claude Code Desktop, Codex and Antigravity.
-> [Set up macOS 26, Accessibility and the optional usage helper](docs/macos-26.md).
-> **GitHub release users never need to sign anything.**
->
-> Shared actions offer **Codex**, **Claude Code**, or **Follow active app**.
-> Missing settings preserve Codex behavior. Opt-in `streamdeckai-*` profiles follow
-> the foreground supported app and label each control; `streamdeckcodex-*` profiles
-> retain their original bindings. Import shared profiles explicitly.
-> The plugin never switches or replaces a hand-built profile automatically.
->
-> Claude targets the **Code** tab only. Claude controls require that app in front,
-> including pinned Claude controls. Unsupported features show **UNSUPPORTED**,
-> missing readings show **NO DATA**, and old observations show **STALE**.
-> No hooks, API keys, credential extraction, or companion daemon are required.
->
-> Select a **Codex** conversation in ChatGPT. An ordinary Chat tab cannot
-> supply Codex context. See the [November test record](docs/control-audit-2026-11-14.md)
-> for the original coverage matrix below.
+### Build a 3×3 layout
+
+Use one column per app. The top stripe identifies the app even when you switch modes.
+
+| Row         | Claude Code · peach         | Codex · cyan          | Antigravity · violet    |
+| ----------- | --------------------------- | --------------------- | ----------------------- |
+| Usage       | Claude Left                 | Codex Left            | Antigravity Left        |
+| Context     | Claude Context              | Codex Context         | Antigravity Context     |
+| Permissions | Approval Mode → Claude Code | Approval Mode → Codex | Antigravity Permissions |
+
+Add **Approval Mode** twice. Set **Application** in the inspector for each key. **Follow active app** shares a key between Claude Code and Codex.
+Older bindings default to Codex. Antigravity has three dedicated actions.
+Add them by hand to any editable layout, including the [bundled profiles](#included-codex-profiles).
+
+## What it does
+
+### Google Antigravity keys
+
+- **Antigravity Left** cycles through each model group's weekly and five-hour
+  limits when available. The footer shows the period and, when supplied, the time until reset.
+- **Antigravity Context** estimates the percentage left in the conversation
+  you viewed most recently. Press to refresh. The estimate can lag until the next turn.
+- **Antigravity Permissions** changes the open conversation's preset. It steps
+  through the choices in the composer, such as Request Review, Default, Auto
+  and Turbo, and checks that the selected preset changed.
+
+Usage and context are read-only queries to [Antigravity](https://antigravity.google)'s
+local language server. Permissions uses macOS Accessibility to operate the
+composer menu. Antigravity can stay in the background. If the helper sees
+multiple possible targets, open just the conversation you want to change.
+
+### Claude Code keys
+
+Bring the **Code** tab to the front to use controls. **Claude Left** cycles
+through allowance, weekly reset credits and Fable reset credits. Open
+**Settings → Usage** for exact balances. Viewing a balance never spends a reset.
+Recent readings keep their countdown when you switch apps. **CACHED** marks
+an earlier balance. **OPEN USAGE** asks you to show the Usage page.
+
+Press **Claude Context** to refresh the visible indicator or Context card.
+A verified local Code session can also show **TOKENS USED** from the last
+assistant turn. That record lacks the window size. SSH and Cloud sessions
+need a visible reading.
+
+In Claude Remote Control, press Permissions to open **Add → Permission mode**.
+The desktop modes are **Auto**, **Manual**, **Accept edits** and **Plan**.
+The plugin checks the offered modes before switching. Other pickers can offer
+Bypass, which can require workspace confirmation. Current effort menus offer Low, Medium,
+High, Extra and Max. Ultracode is now an independent toggle, preserved by effort
+changes. Older six-level sliders remain supported. Fast uses the offered toggle
+and verifies the change.
+
+A cached permission mode is the last verified selection. For details on
+other controls, see the [November session tests](docs/control-audit-2026-11-14.md).
 
 | Claude capability                                    | Local       | SSH         | Cloud       |
 | ---------------------------------------------------- | ----------- | ----------- | ----------- |
@@ -53,30 +103,19 @@ Cloud workflow creation requires its visible Environment card and a single
 repository so the destination can be verified. The new draft uses the branch
 selected in Claude’s new-session composer and remains unsent for review.
 
-Claude Code **Projects** have separate support: the model dial selects the models
-actually offered by the project picker; the coordinator's effort is **Fixed**.
+In Claude Code **Projects**, the model dial shows the choices in the project
+picker. The coordinator's effort is **Fixed**.
 Claude Context shows **AUTO / COMPACTION** when the project explicitly reports
 that behavior, and Claude Left reads its visible plan quota. Other Project
 controls remain unavailable. Project model changes
 verify the same project/window and unchanged draft before and after selection.
 
-In Claude Remote Control, press Permissions to open **Add → Permission mode**.
-The desktop modes are **Auto**, **Manual**, **Accept edits** and **Plan**.
-The plugin checks the offered modes before switching. Other pickers can offer
-Bypass, which can require workspace confirmation. Current effort menus offer Low, Medium,
-High, Extra and Max. Ultracode is now an independent toggle, preserved by effort
-changes; older six-level sliders remain supported. Fast requires the actual offered
-toggle and a verified state change; it never substitutes a different model.
+### Codex keys
 
-Use **Codex Left**, **Claude Left**, **Codex Context**, and **Claude Context** for
-fixed-provider keys. Codex Left toggles capacity/reset credits on press; Codex
-Context toggles percentage/token counts. Claude Left cycles allowance, weekly reset credits, and Fable reset credits.
-Open **Settings → Usage** to refresh exact reset counts. Viewing them never
-spends a credit. Previously observed balances are account-specific and marked
-**CACHED**. Without counts you may see **OPEN USAGE** or a cached **Resets
-available** hint. Recent quota readings keep their reset countdown when you
-switch apps. A missing quota on a successful read clears its old value.
-Press Claude Context to refresh the visible reading.
+Select a Codex chat in ChatGPT. An ordinary Chat tab has no Codex context.
+Press **Codex Left** to switch between weekly capacity and reset credits.
+Press **Codex Context** to switch between percentage left and token counts
+when available.
 
 Codex retains the last known context for the exact chat and marks old readings CACHED.
 If the account refresh fails, Codex Left shows **CACHED** for up to one hour
@@ -84,49 +123,67 @@ after the last reading and **STALE** afterward. Health reports the refresh error
 When local token counts are missing or stale, Codex Context can use the focused
 composer's context indicator. That indicator supplies a percentage only.
 
-Claude Context uses the visible usage control or Context card first. For a verified
-local Code session, it can also show **TOKENS USED** from the last assistant turn.
-The local usage record omits the window size. A Claude Permissions key marked
-**CACHED** shows the last verified mode. Bring Claude to the foreground to change it.
+- Shows up to eight recent Codex chats (six on the bundled pages) with live
+  idle, running, unread, needs-input, error, and focused states.
+- Opens the exact chat represented by a key or dial.
+- Toggles FAST and Plan only after verifying the visible Codex result.
+- Cycles the focused chat's real permission choices in the order Codex
+  offers them (Ask, Approve, Full Access, and Custom when a chat has one).
+  Entering Full Access handles Codex's one-time confirmation and verifies the
+  result.
+- Provides guarded push-to-talk, New Chat, New Project, Compact, Review,
+  Browser, Files, Side chat, Settings, and other Codex commands.
+- Launches named PR review, debugging, refactoring, testing, Git, and code
+  workflows in the focused workspace.
+- Displays weekly quota, banked resets, and focused-chat context from local
+  Codex data.
+- On Stream Deck +, previews and applies Model and Reasoning selections with
+  live dial feedback. Available models and reasoning levels come from the
+  signed-in Codex model catalog; Ultra appears only when the selected model
+  advertises it.
+- Provides an optional read-only DeckMeter Health action and `npm run doctor`
+  report. The Health action is not placed on any bundled page; add it from the
+  action list, and press it to cycle through focus, permissions, context,
+  model, reasoning, usage, and input.
 
-Anthropic removed the five-hour limit for verified Ultra accounts; weekly and Fable
-weekly limits remain. See [Ultra plan limits](https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan).
+### Live status colors
 
-This is an unofficial community project. It is not affiliated with or endorsed
-by OpenAI, Anthropic, Work Louder, Elgato, or Corsair, and it includes no proprietary
-OpenAI artwork or source.
+| State                       | Color     |
+| --------------------------- | --------- |
+| Idle                        | `#FFFFFF` |
+| Unread completion           | `#9BF396` |
+| Thinking or running         | `#9CD5FE` |
+| Approval or answer required | `#FFD0B8` |
+| Error                       | `#FF7373` |
+| Empty slot                  | Off       |
+
+### Stream Deck + dials
+
+| Dial      | Turn                                    | Press                          |
+| --------- | --------------------------------------- | ------------------------------ |
+| Agent     | Browse recent chats                     | Open selected chat             |
+| Action    | Select a curated Codex action           | Run the displayed action       |
+| Model     | Preview the models offered by the app   | Apply once to the focused chat |
+| Reasoning | Preview a level supported by that model | Apply once to the focused chat |
+
+Touch-strip taps and holds are intentionally inert so a page swipe cannot run a
+command accidentally.
+
+## Hardware and profiles
+
+Verified on **Corsair Galleon 100 SD**, **Stream Deck +** and **Stream Deck Mini**.
+On the Galleon, place the [nine actions](#build-a-33-layout) by hand.
+There is no bundled Galleon profile. On Mini, use a second page for the third row.
 
 ![DeckMeter running on a Stream Deck +](assets/hardware/stream-deck-plus.jpg)
 
-> **Hardware testing** covers earlier Stream Deck + builds. The Stream Deck,
-> Mini, Neo, and XL profiles pass automated checks and Elgato validation.
-> Full physical acceptance of this build on Mini and Stream Deck + is still pending.
-
-## Install from GitHub
-
-Requirements:
-
-- macOS 13 or newer
-- [Codex desktop](https://openai.com/codex/) installed and signed in, or a signed-in Claude Code Desktop or Antigravity session
-- Stream Deck 7.1 or newer
-- Stream Deck, Stream Deck Mini, Stream Deck Neo, Stream Deck XL, or Stream
-  Deck +; dials require Stream Deck +
-
-1. Open the [DeckMeter v0.3.1 release](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.1).
-2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from that release.
-3. Double-click the downloaded file and approve installation in Stream Deck.
-4. Select a Codex chat, choose a Claude Code session, or open an Antigravity conversation. Pick the matching actions in Stream Deck.
-5. In **System Settings → Privacy & Security → Accessibility**, enable
-   **Stream Deck**, **trampoline_handler** if listed, and the
-   [installed codex-ui-control helper](docs/macos-26.md#accessibility).
-   Quit and reopen Stream Deck if the change does not take effect.
-
-**No signing, developer certificate, or source build is required.** If Codex
-Left stays cached on macOS 26, see [optional usage agent](#optional-macos-usage-agent).
+Have a **Stream Deck XL, MK.2, Neo or Studio**? We welcome
+[hardware test PRs and credits](CONTRIBUTING.md#hardware-credits).
+Automated checks cover the five profile layouts below. They can't verify button presses.
 
 ### Included Codex profiles
 
-The original **Codex Companion** profile for the connected model should install automatically.
+Stream Deck can install a matching Codex profile automatically.
 Stream Deck + opens on Agents & Sessions, followed by Live Controls, then the
 five workflow pages. The button-only layouts (Stream Deck, Mini, Neo, XL) open
 on Live Controls, followed by Agents & Sessions, then the workflow pages. Mini
@@ -146,14 +203,9 @@ If no profile appears, open the asset for your exact model from the same release
 **Neo and Plus** both have eight keys. The Neo profile uses only the keys
 and leaves the Infobar unchanged. The Plus profile also maps the four dials.
 
-**Corsair GALLEON 100 SD** has [12 keys and two dials](https://docs.elgato.com/streamdeck/sdk/guides/devices/#galleon-100-sd).
-There is no bundled Galleon profile. If the Stream Deck app recognizes the
-keyboard, try placing individual actions in a new profile for that device.
-Galleon controls have not been verified on macOS.
-
 ### Shared profiles
 
-For builds that include `streamdeckai-*` assets, replace `streamdeckcodex-`
+To import a shared Claude Code and Codex profile, replace `streamdeckcodex-`
 with `streamdeckai-` in the filenames above. These are the **Codex + Claude Master** profiles,
 with separate Live controls, Workspace, and Workflow pages. Every page reserves
 its last two keys for Previous and Next, including Mini. Plus keeps Workflows,
@@ -179,93 +231,9 @@ Reinstalling a profile creates another copy instead of overwriting personal
 changes. Remove an older test copy in Stream Deck's Profiles settings if you no
 longer need it.
 
-All 50 key actions are present on every button-only profile. Model, Reasoning
+The original button layouts each carry the same 50 Codex keys. Model, Reasoning
 Effort, and Agent Navigator are dial-only; the key experience does not depend
 on them. Hold PTT while speaking and release the key to stop.
-
-Please include the exact Stream Deck model, macOS version, Stream Deck version,
-Codex version, and the failing action when
-[reporting an issue](https://github.com/twidtwid/deckmeter/issues/new?template=bug_report.yml).
-
-## What it does
-
-- Shows up to eight recent Codex chats (six on the bundled pages) with live
-  idle, running, unread, needs-input, error, and focused states.
-- Opens the exact chat represented by a key or dial.
-- Toggles FAST and Plan only after verifying the visible Codex result.
-- Cycles the focused chat's real permission choices in the order Codex
-  offers them (Ask, Approve, Full Access, and Custom when a chat has one).
-  Entering Full Access handles Codex's one-time confirmation and verifies the
-  result.
-- Provides guarded push-to-talk, New Chat, New Project, Compact, Review,
-  Browser, Files, Side chat, Settings, and other Codex commands.
-- Launches named PR review, debugging, refactoring, testing, Git, and code
-  workflows in the focused workspace.
-- Displays weekly quota, banked resets, and focused-chat context from local
-  Codex data.
-- On Stream Deck +, previews and applies Model and Reasoning selections with
-  live dial feedback. Available models and reasoning levels come from the
-  signed-in Codex model catalog; Ultra appears only when the selected model
-  advertises it.
-- Provides an optional read-only DeckMeter Health action and `npm run doctor`
-  report. The Health action is not placed on any bundled page; add it from the
-  action list, and press it to cycle through focus, permissions, context,
-  model, reasoning, usage, and input.
-
-### Google Antigravity keys
-
-Three keys read [Google Antigravity](https://antigravity.google) and need no
-settings. Find them in the action list as **Antigravity Left**, **Antigravity
-Context**, and **Antigravity Permissions**.
-
-| Key                     | Shows                                                         | Press                                   |
-| ----------------------- | ------------------------------------------------------------- | --------------------------------------- |
-| Antigravity Left        | One quota bucket: a model group's weekly or five-hour limit   | Step to the next bucket                 |
-| Antigravity Context     | Context left in the conversation viewed most recently         | Refresh now                             |
-| Antigravity Permissions | The open conversation's preset, as named in its composer menu | Request Review → Default → Auto → Turbo |
-
-Usage and context come from Antigravity's own language server on `localhost`,
-using the port and per-launch token it writes under
-`~/.gemini/antigravity/daemon/`; nothing is read from the screen and no account
-credential is touched. Permissions drive the preset menu in the conversation's
-composer through macOS Accessibility, and report success only once that menu
-shows the chosen preset. Antigravity does not need to be in front. The keys
-show **NOT OPEN** while Antigravity is closed.
-
-### Build a 3×3 layout
-
-Use this arrangement on a nine-key grid. Pick the provider in the inspector
-for each Permissions key. The stripe identifies the provider even when a mode
-changes. The shared shield and mode label carry permission state.
-
-| Row         | Claude · peach       | Codex · cyan        | Antigravity · violet    |
-| ----------- | -------------------- | ------------------- | ----------------------- |
-| Quota       | Claude Left          | Codex Left          | Antigravity Left        |
-| Context     | Claude Context       | Codex Context       | Antigravity Context     |
-| Permissions | Permissions · Claude | Permissions · Codex | Antigravity Permissions |
-
-### Live status colors
-
-| State                       | Color     |
-| --------------------------- | --------- |
-| Idle                        | `#FFFFFF` |
-| Unread completion           | `#9BF396` |
-| Thinking or running         | `#9CD5FE` |
-| Approval or answer required | `#FFD0B8` |
-| Error                       | `#FF7373` |
-| Empty slot                  | Off       |
-
-### Stream Deck + dials
-
-| Dial      | Turn                                            | Press                          |
-| --------- | ----------------------------------------------- | ------------------------------ |
-| Agent     | Browse recent chats                             | Open selected chat             |
-| Action    | Select a curated Codex action                   | Run the displayed action       |
-| Model     | Preview available Luna/Terra/Sol/Astra families | Apply once to the focused chat |
-| Reasoning | Preview a level supported by that model         | Apply once to the focused chat |
-
-Touch-strip taps and holds are intentionally inert so a page swipe cannot run a
-command accidentally.
 
 ## macOS Accessibility
 
@@ -299,18 +267,18 @@ may have left a modifier pressed.
 
 ## Privacy and security
 
-The plugin runs locally and:
+DeckMeter runs on your Mac without analytics, telemetry or API key setup.
+Your desktop apps still contact their providers.
 
-- opens Codex's local SQLite index read-only with `PRAGMA query_only`;
-- reads bounded tails of recent Codex rollout and desktop-log files;
-- matches Claude Desktop session metadata to the local CLI session ID and reads
-  up to 1 MiB from that transcript's tail when the UI lacks a context reading;
-- uses the Codex App's bundled local app-server for account limits and model
-  metadata;
-- uses documented `codex://` links and user-authorized macOS UI automation;
-- never writes Codex's SQLite database, rollouts, config, or App files;
-- has no analytics, telemetry, independent network service, credential prompt,
-  or direct credential access.
+- **Claude Code** uses visible controls. When context is missing, DeckMeter
+  matches a local CLI session ID and reads up to 1 MiB from the end of that transcript.
+- **Codex** uses the local SQLite index in read-only mode (`PRAGMA query_only`),
+  bounded reads of recent rollouts and desktop logs, and the local app-server
+  for usage and models. DeckMeter opens chats with `codex://` links and never
+  edits the database, rollouts, configuration or app files.
+- **Antigravity** uses the daemon’s per-launch token for read-only quota and
+  context requests over loopback. Permission changes go through the composer
+  menu using the same Accessibility grant as the other desktop controls.
 
 The plugin package is immutable at runtime and does not read its own manifest,
 which keeps it compatible with Elgato Marketplace DRM packaging.
@@ -321,14 +289,14 @@ See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
 ### A key displays an alert or does nothing
 
-1. Confirm Codex is open with a chat selected.
-2. Confirm Stream Deck is enabled under macOS Accessibility.
+1. Select the right app and conversation. Check the [targeting guide](docs/macos-26.md#desktop-targeting).
+2. Check the [Accessibility grant](docs/macos-26.md#accessibility) for Stream Deck and the helper.
 3. Clear any unsent draft before using Plan. FAST uses the picker control and preserves drafts.
-4. Press the key again while the intended Codex window is visible.
+4. Press again with a single matching composer visible.
 
 The plugin refuses ambiguous focus instead of sending input to another chat.
 
-### Permissions shows a failure reason
+### Codex Permissions shows a failure reason
 
 Open the intended Codex chat and keep its composer frontmost, then press
 Permissions again. The key reads the visible composer; it does not guess from
@@ -356,7 +324,9 @@ recognizes the device, then include its exact model in your bug report.
 
 ### Usage or Context shows no data
 
-Select a Codex conversation in ChatGPT or bring the Claude Code tab forward.
+For Antigravity, **NOT OPEN** means the local server isn't running. Open a conversation
+and let it finish a turn if Context shows **NO CHAT**. For Codex, select a Codex
+conversation in ChatGPT. For Claude Code, bring the Code tab forward.
 Check the [targeting guide](docs/macos-26.md#desktop-targeting) if the key stays
 blank. From a source checkout you can also run the diagnostic command.
 
@@ -385,22 +355,23 @@ can help preserve Accessibility across recompiles. Release users skip this step.
 
 Use the [bug report
 template](https://github.com/twidtwid/deckmeter/issues/new?template=bug_report.yml).
-Do not attach Codex transcripts, rollout files, credentials, or private paths.
-Include the plugin build SHA printed by `npm run doctor -- --json`.
+Include your device, app versions and action name. Omit transcripts, rollout
+files, daemon descriptors, credentials and private paths. For source builds,
+include the build SHA printed by `npm run doctor -- --json`.
 
 ## Known limitations
 
 - Codex does not publish a stable desktop command API for every action, so some
   controls depend on documented shortcuts and visible accessibility labels.
-- A Codex UI or local-schema update can require a companion update; failures
+- A Codex UI or local-schema update can require a DeckMeter update; failures
   are explicit and never shown as successful.
 - Accept and Reject act on the currently visible approval or question. Read the
   request in Codex before accepting it.
-- Unread acknowledgement is companion-local and resets when the plugin process
+- Unread acknowledgement is local to DeckMeter and resets when the plugin process
   is replaced.
 - Stream Deck preserves customized profiles during plugin upgrades; profiles
   do not auto-update in place.
-- DeckMeter never fetches remote transcripts. For chats without a local
+- DeckMeter never fetches remote transcripts. For Codex chats without a local
   record, context and permissions depend on a supported Desktop route and
   visible controls in a single focused window. Model and effort still require
   local state. Account usage works independently.
@@ -489,13 +460,16 @@ before publishing the existing draft. Check for these assets and notes.
 - `streamdeckcodex-plus.streamDeckProfile`
 - The five corresponding `streamdeckai-*` shared profiles
 - `SHA256SUMS.txt`
-- release notes naming supported macOS, Stream Deck, and Codex versions
+- release notes naming supported macOS, Stream Deck, and tested provider app versions
 
 The package includes this project's MIT license and complete license texts for
 bundled runtime dependencies. Elgato's CLI validates the manifest and package
 before creating the installer.
 
 ## Attribution
+
+[DeckMeter](https://deckmeter.dev) is an independent project with no affiliation
+to Anthropic, OpenAI, Google, Work Louder, Elgato or Corsair.
 
 The DeckMeter mark uses three rising meters. Action pictograms come from
 [Lucide](https://lucide.dev/). YEET is an original outlined wordmark generated

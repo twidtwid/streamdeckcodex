@@ -3,7 +3,7 @@
 ## Product
 
 - **Name:** DeckMeter
-- **Subtitle:** Usage, context and permissions for Claude, Codex and Antigravity
+- **Subtitle:** Usage, context and permissions for Claude Code, Codex and Antigravity
 - **Price:** $4.20 for the signed one-click Marketplace installer
 - **Type:** Stream Deck plugin · Development
 - **Requirements:** macOS 13+, Stream Deck App 7.1+, one supported desktop app
@@ -13,29 +13,34 @@
 
 ## Description
 
-See remaining quota, context and permission mode for Claude, Codex and
-Antigravity on your Stream Deck. Each app has its own stripe color.
+Check your quota, context and permission mode without leaving your conversation.
 
-Press a permission key to switch modes. Tap Claude Left to see reset credits
-or Codex Context to see token counts when available. Antigravity Left cycles
-through the app’s quota groups.
+- **Claude Code · peach** — Press Claude Left to see reset credits. Refresh
+  context from the Code tab and switch modes in the permission menu.
+- **Codex · cyan** — Check weekly capacity and resets. Press Codex Context
+  for token counts when available. Change permissions in the selected Codex chat.
+- **Antigravity · violet** — Step through each model group's weekly and
+  five-hour limits. Check context in the last conversation you viewed.
+  Cycle through the presets your composer offers.
 
-Use an editable profile or arrange the keys yourself. On Stream Deck +,
-turn the dials to browse sessions, pick an action or adjust the model and
-reasoning level. Press to apply.
+Start with an editable Claude Code and Codex profile or place keys yourself.
+Drag the three Antigravity keys from the action list. Stream Deck + dials
+let you preview and apply model and effort choices in supported Claude Code
+and Codex sessions.
 
-DeckMeter reads status on your Mac. No telemetry or API keys. Sign in to
-your desktop app and allow macOS Accessibility for desktop controls.
-Available controls depend on the app and session. Your apps still connect
-to their providers.
+Sign in to your desktop app and grant macOS Accessibility once for desktop
+controls. Antigravity usage and context use read-only calls to its local
+daemon. Its permission key operates the composer menu. DeckMeter runs on
+your Mac without telemetry or API keys. Your desktop apps still connect to
+their providers.
 
 Formerly Stream Deck Codex. The code and installer are free on GitHub.
 
 DeckMeter is independent of Anthropic, OpenAI, Google, Elgato and Corsair.
 
-## Release highlights
+## DeckMeter v0.3.1
 
-- Track remaining usage, context and permissions across three providers.
+- Tested on Corsair Galleon 100 SD, Stream Deck + and Stream Deck Mini. Place actions manually on the Galleon.
 - Choose the optional local usage agent if Codex cannot refresh in Stream Deck on macOS 26.
 - Existing profiles keep their action IDs and settings.
 
