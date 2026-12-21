@@ -32,6 +32,7 @@ import { WorkflowAction } from "./actions/workflow.js";
 import { codexStore } from "./lib/codex-store.js";
 import { releaseSynthesizedKeysSync } from "./lib/automation.js";
 import { replayRender } from "./lib/render-cache.js";
+import { onAppServerCandidateFailure } from "./lib/app-server.js";
 import { createRefreshCoordinator } from "./lib/refresh-coordinator.js";
 import { BUILD_INFO } from "./lib/build-info.js";
 import { collectHealth, HealthTransitionLogger } from "./lib/health.js";
@@ -148,6 +149,18 @@ let lastComposerFailure: string | undefined;
 const refreshCoordinator = createRefreshCoordinator(refresh, 1250, (error) =>
   streamDeck.logger.error("Failed to refresh Codex companion state", error),
 );
+// Each Codex binary that fails is logged once per failure class, then the
+// next installed binary answers. Only the path and the class are logged.
+const loggedCandidateFailures = new Set<string>();
+onAppServerCandidateFailure(({ executable, failureClass }) => {
+  const key = executable + " " + failureClass;
+  if (loggedCandidateFailures.has(key) || loggedCandidateFailures.size >= 32)
+    return;
+  loggedCandidateFailures.add(key);
+  streamDeck.logger.warn(
+    "Codex binary failed (" + failureClass + "): " + executable,
+  );
+});
 // Reconnect can keep SDK actions alive without a new willAppear. Give the
 // device time to wake, then replay the latest frames, including static keys.
 streamDeck.devices.onDeviceDidConnect(({ device }) => {
