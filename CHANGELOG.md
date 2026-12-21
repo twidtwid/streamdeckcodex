@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## 0.3.2 — 2026-12-20
+
+- The Stream Deck + Reasoning dial now uses the exact Codex model version in the focused chat. If the model has no selectable effort levels, the dial shows **MODEL DEFAULT / N/A** and ignores turns and presses.
+- Install the optional macOS 26 Codex usage helper from Terminal with one command. The bundled installer also checks status and removes the helper.
+
 ## 0.3.1 — 2026-12-20
 
 - Publish DeckMeter for Claude Code, Codex and Antigravity as a stable download for macOS 13 and later. The installer includes a Developer ID-signed helper for Apple Silicon and Intel.

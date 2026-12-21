@@ -1,7 +1,7 @@
 # Desktop compatibility refresh — 2026-11-14
 
 > Historical test record. This work predates the Antigravity keys.
-> For DeckMeter v0.3.1, see the [Claude Code, Codex and Antigravity layout](../README.md#build-a-33-layout)
+> For DeckMeter v0.3.2, see the [Claude Code, Codex and Antigravity layout](../README.md#build-a-33-layout)
 > and [current desktop controls](macos-26.md#desktop-targeting).
 
 Tested a local development build from the Claude integration worktree.

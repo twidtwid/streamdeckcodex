@@ -82,12 +82,13 @@ export function confirmReasoning(state: ReasoningDialState): {
 export function reasoningFeedback(
   state: ReasoningDialState,
   levels: readonly string[],
+  modelDefault = false,
 ): DialFeedback {
   const normalized = normalizeReasoningLevels(levels);
   if (normalized.length === 0) {
     return {
-      title: "UNAVAILABLE",
-      value: "NO EFFORT",
+      title: modelDefault ? "MODEL DEFAULT" : "UNAVAILABLE",
+      value: modelDefault ? "N/A" : "NO EFFORT",
       indicator: { value: 0, bar_fill_c: "#8B949E" },
     };
   }

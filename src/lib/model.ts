@@ -82,19 +82,12 @@ export function supportedModelOptions(parsed: unknown): ModelOption[] {
         candidate.slug.toLowerCase().endsWith(`-${family}`),
     );
     if (!model?.slug) return [];
-    const supportedReasoning = normalizeReasoningLevels(
-      (model.supported_reasoning_levels ?? [])
-        .map((entry) => entry.effort?.toLowerCase())
-        .filter(
-          (effort): effort is string =>
-            typeof effort === "string" &&
-            REASONING_LEVELS.has(effort) &&
-            // Current desktops advertise Max in the cache but skip it in Power.
-            effort !== "max",
-        ),
-    );
+    const supportedReasoning = pickerLevels(model) ?? [];
     if (supportedReasoning.length === 0) return [];
-    const defaultReasoning = model.default_reasoning_level?.toLowerCase() ?? "";
+    const defaultReasoning =
+      typeof model.default_reasoning_level === "string"
+        ? model.default_reasoning_level.toLowerCase()
+        : "";
     const displayName =
       typeof model.display_name === "string" &&
       SAFE_DISPLAY_NAME.test(model.display_name)
@@ -115,15 +108,30 @@ export function supportedModelOptions(parsed: unknown): ModelOption[] {
   });
 }
 
-export function supportedReasoningForModel(
-  parsed: unknown,
-  model: string | undefined,
-): string[] {
-  if (!model) return [];
-  return (
-    supportedModelOptions(parsed).find((option) => option.slug === model)
-      ?.supportedReasoning ?? []
+function pickerLevels(model: CachedModel): string[] | undefined {
+  const entries = model.supported_reasoning_levels;
+  if (entries !== undefined && !Array.isArray(entries)) return undefined;
+  return normalizeReasoningLevels(
+    (entries ?? []).flatMap((entry) => {
+      if (typeof entry?.effort !== "string") return [];
+      const effort = entry.effort.toLowerCase();
+      // The current Power picker skips Max even when the cache includes it.
+      return REASONING_LEVELS.has(effort) && effort !== "max" ? [effort] : [];
+    }),
   );
+}
+
+// The Model dial groups families. Effort belongs to one exact version.
+// Undefined means no usable record. An empty array means no selectable level.
+export function reasoningForModel(
+  parsed: unknown,
+  model?: string,
+): string[] | undefined {
+  if (!model) return;
+  const record = cachedModels(parsed).find(
+    (candidate) => candidate?.slug === model,
+  );
+  if (record) return pickerLevels(record);
 }
 
 export function previewModel(

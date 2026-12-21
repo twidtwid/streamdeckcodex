@@ -21,7 +21,7 @@ import type {
 } from "../types.js";
 import type { SessionSnapshot } from "../types.js";
 import { projectSessions } from "./chat-label.js";
-import { supportedModelOptions, supportedReasoningForModel } from "./model.js";
+import { supportedModelOptions, reasoningForModel } from "./model.js";
 import {
   parseRolloutEvents,
   reduceRolloutEvents,
@@ -305,7 +305,7 @@ export function supportedReasoningLevels(
   parsed: unknown,
   model?: string,
 ): string[] {
-  return supportedReasoningForModel(parsed, model);
+  return reasoningForModel(parsed, model) ?? [];
 }
 
 export type FileIdentity = {
@@ -959,14 +959,11 @@ export class CodexStore {
     // A selected/recent task is useful navigation context, never mutation
     // identity.
     const thread = this.focusedThread();
-    const current = thread?.reasoningEffort || "medium";
-    const levels = supportedReasoningLevels(
-      this.#modelCatalog(),
-      thread?.model,
-    );
+    const levels = reasoningForModel(this.#modelCatalog(), thread?.model);
     return {
-      current,
-      levels,
+      current: levels?.length ? thread?.reasoningEffort || "medium" : "",
+      levels: levels ?? [],
+      ...(levels?.length === 0 ? { modelDefault: true as const } : {}),
       ...(thread?.id ? { threadId: thread.id } : {}),
       ...(thread?.model ? { model: thread.model } : {}),
     };
@@ -975,7 +972,8 @@ export class CodexStore {
   reasoningAvailability(): Availability<ReasoningSnapshot> {
     const snapshot = this.reasoningSnapshot();
     if (!snapshot.threadId) return unavailable("no-focus");
-    if (snapshot.levels.length === 0) return unavailable("unsupported-schema");
+    if (!snapshot.modelDefault && !snapshot.levels.length)
+      return unavailable("not-exposed");
     return ready(snapshot);
   }
 

@@ -38,10 +38,11 @@ Formerly Stream Deck Codex. The code and installer are free on GitHub.
 
 DeckMeter is independent of Anthropic, OpenAI, Google, Elgato and Corsair.
 
-## DeckMeter v0.3.1
+## DeckMeter v0.3.2
 
 - Tested on Corsair Galleon 100 SD, Stream Deck + and Stream Deck Mini. Place actions manually on the Galleon.
-- Choose the optional local usage agent if Codex cannot refresh in Stream Deck on macOS 26.
+- The Reasoning dial follows the exact Codex model version and shows N/A when effort is fixed.
+- Install the optional macOS 26 Codex usage agent with one Terminal command.
 - Existing profiles keep their action IDs and settings.
 
 ## Additional links

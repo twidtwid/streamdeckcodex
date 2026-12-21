@@ -2,10 +2,89 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
-import { CodexStore } from "../src/lib/codex-store.js";
+import { describe, expect, it, vi } from "vitest";
+import { collectHealth } from "../src/lib/health.js";
+import {
+  CodexStore,
+  supportedReasoningLevels,
+} from "../src/lib/codex-store.js";
 
 describe("model catalog cache", () => {
+  it("keeps the exact focused model's levels when the picker groups two versions", () => {
+    const catalog = {
+      models: [
+        {
+          slug: "gpt-6.2-sol",
+          supported_reasoning_levels: [{ effort: "ultra" }],
+        },
+        {
+          slug: "gpt-6.1-sol",
+          supported_reasoning_levels: [
+            { effort: "max" },
+            { effort: "high" },
+            { effort: "low" },
+          ],
+        },
+      ],
+    };
+    expect(supportedReasoningLevels(catalog, "gpt-6.1-sol")).toEqual([
+      "low",
+      "high",
+    ]);
+    expect(supportedReasoningLevels(catalog, "gpt-6.2-sol")).toEqual(["ultra"]);
+    expect(supportedReasoningLevels(catalog, "gpt-6-sol")).toEqual([]);
+  });
+
+  it.each([
+    { levels: [] },
+    { levels: [{ effort: "future" }, { effort: "max" }] },
+  ])(
+    "distinguishes model default from corrupt data and no focus ($levels)",
+    ({ levels }) => {
+      const root = mkdtempSync(join(tmpdir(), "default-effort-"));
+      const path = join(root, "models_cache.json");
+      const store = new CodexStore({ codexHome: root });
+      const focused = vi.spyOn(store, "focusedThread").mockReturnValue({
+        id: "test",
+        model: "gpt-6-sol",
+        reasoningEffort: "high",
+        rolloutPath: "",
+        cwd: "",
+        title: "",
+        displayTitle: "",
+        preview: "",
+        recencyAtMs: 0,
+        status: "idle",
+        lastEventAt: 0,
+      });
+      try {
+        writeFileSync(
+          path,
+          JSON.stringify({
+            models: [{ slug: "gpt-6-sol", supported_reasoning_levels: levels }],
+          }),
+        );
+        expect(store.reasoningSnapshot()).toMatchObject({
+          levels: [],
+          modelDefault: true,
+        });
+        expect(collectHealth(store).components.reasoning).toMatchObject({
+          state: "ready",
+          value: "MODEL DEFAULT",
+        });
+        writeFileSync(path, "{");
+        expect(store.reasoningAvailability().state).toBe("unavailable");
+        focused.mockReturnValue(undefined);
+        expect(store.reasoningAvailability()).toMatchObject({
+          state: "unavailable",
+          reason: "no-focus",
+        });
+      } finally {
+        store.close();
+      }
+    },
+  );
+
   it("shares one file-version read between model and reasoning snapshots", () => {
     const root = mkdtempSync(join(tmpdir(), "streamdeck-model-cache-"));
     const databasePath = join(root, "state.sqlite");

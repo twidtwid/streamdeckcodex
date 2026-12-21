@@ -121,6 +121,39 @@ describe("real dial action event path", () => {
     );
   });
 
+  it("displays model default without persisting, alerting or applying a stale preview", async () => {
+    const action = new FakeStreamDeckAction({ selectedLevel: "high" }, "dial");
+    const handler = new ReasoningAction();
+    await handler.onWillAppear(dialEvent(action) as never);
+    harness.reasoningSnapshot.mockReturnValue({
+      model: "gpt-6-sol",
+      threadId: "thread",
+      current: "",
+      levels: [],
+      modelDefault: true,
+    });
+    await handler.onDialUp(dialEvent(action) as never);
+    await handler.onDialRotate(dialEvent(action, 1) as never);
+    await handler.onWillAppear(dialEvent(action) as never);
+    expect(harness.applyReasoning).not.toHaveBeenCalled();
+    expect(action.calls.slice(1)).toEqual(
+      Array(3).fill({
+        method: "setFeedback",
+        value: expect.objectContaining({
+          title: "MODEL DEFAULT",
+          value: "N/A",
+        }),
+      }),
+    );
+  });
+
+  it("does not claim model default with no focused chat", async () => {
+    const action = new FakeStreamDeckAction({}, "dial");
+    harness.reasoningSnapshot.mockReturnValue({ current: "", levels: [] });
+    await new ReasoningAction().onWillAppear(dialEvent(action) as never);
+    expect(action.calls[0]?.value).toMatchObject({ title: "UNAVAILABLE" });
+  });
+
   it("previews Reasoning on rotation and dispatches one targeted apply on press", async () => {
     const action = new FakeStreamDeckAction({}, "dial");
     const handler = new ReasoningAction();

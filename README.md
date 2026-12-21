@@ -3,12 +3,12 @@
 [![CI](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**DeckMeter v0.3.1** puts Claude Code, Codex and Google Antigravity on your
+**DeckMeter v0.3.2** puts Claude Code, Codex and Google Antigravity on your
 Stream Deck. See how much usage and context you have left. Press a key to
 change the permission mode in your conversation.
 
-[**Download DeckMeter for Mac**](https://github.com/twidtwid/deckmeter/releases/download/v0.3.1/com.todd.streamdeckcodex.streamDeckPlugin)
-· [Release files and checksums](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.1)
+[**Download DeckMeter for Mac**](https://github.com/twidtwid/deckmeter/releases/download/v0.3.2/com.todd.streamdeckcodex.streamDeckPlugin)
+· [Release files and checksums](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.2)
 · [Support](https://deckmeter.dev/support.html)
 · [Privacy](https://deckmeter.dev/privacy.html)
 
@@ -158,6 +158,10 @@ composer's context indicator. That indicator supplies a percentage only.
 | Empty slot                  | Off       |
 
 ### Stream Deck + dials
+
+The Reasoning dial uses the exact Codex model version in the focused chat.
+If the model offers no recognized effort levels, **MODEL DEFAULT / N/A**
+means turning or pressing the dial leaves the chat unchanged.
 
 | Dial      | Turn                                    | Press                          |
 | --------- | --------------------------------------- | ------------------------------ |
@@ -341,9 +345,17 @@ the machine-readable form.
 
 ### Optional macOS usage agent
 
-On some macOS 26 systems, the Codex CLI works in Terminal but fails inside
-Stream Deck. [Install, verify or remove the per-user LaunchAgent](docs/macos-26.md#codex-usage-on-macos-26)
-to refresh usage outside Stream Deck once a minute.
+If **Codex Left** stays cached on macOS 26, start Stream Deck with
+DeckMeter installed, sign in to Codex and paste this into Terminal once.
+
+```sh
+/bin/zsh "$HOME/Library/Application Support/com.elgato.StreamDeck/Plugins/com.todd.streamdeckcodex.sdPlugin/bin/usage-agent.sh" --install
+```
+
+The optional LaunchAgent refreshes Codex usage outside Stream Deck every
+minute. Replace `--install` with `--status` to check freshness or
+`--uninstall` to remove the job and cache. See the
+[macOS guide](docs/macos-26.md#codex-usage-on-macos-26) for details.
 
 ### Signing local builds
 

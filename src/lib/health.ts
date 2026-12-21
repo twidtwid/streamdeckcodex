@@ -60,9 +60,8 @@ export function collectHealth(store: CodexStore): HealthSnapshot {
         store.modelAvailability(),
         (snapshot) => snapshot.current || "available",
       ),
-      reasoning: summarize(
-        store.reasoningAvailability(),
-        (snapshot) => snapshot.current,
+      reasoning: summarize(store.reasoningAvailability(), (snapshot) =>
+        snapshot.modelDefault ? "MODEL DEFAULT" : snapshot.current,
       ),
       usage: summarize(
         store.usageAvailabilityCached(),
