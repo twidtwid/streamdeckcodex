@@ -351,6 +351,43 @@ omits task IDs, titles, prompts, transcripts, URLs, and full paths by default;
 pass `--include-paths` to include the resolved install path, and `--json` for
 the machine-readable form.
 
+### Optional macOS usage agent
+
+When the Codex CLI works in Terminal but account usage stays cached in Stream
+Deck, run this from a stable source checkout after `npm ci` and `npm run build`.
+Use the default Codex home and a signed-in Codex app or the Homebrew CLI.
+
+```sh
+job=com.todd.streamdeckcodex.usage-helper
+plist="$HOME/Library/LaunchAgents/$job.plist"
+mkdir -p "$HOME/Library/LaunchAgents"
+node scripts/usage-agent.mjs | plutil -convert xml1 -o "$plist" -- -
+launchctl bootstrap "gui/$(id -u)" "$plist"
+launchctl print "gui/$(id -u)/$job"
+```
+
+The job runs at load and every 60 seconds in the user session. It reads
+`account/rateLimits/read` and atomically publishes only numeric usage fields,
+timestamps and source labels to `~/.cache/streamdeckcodex/codex-usage.json`
+(mode 0600). The plugin skips the usage subprocess while the file is under
+five minutes old. If a refresh fails, the last good file remains until
+the direct RPC and cached fallback take over. A custom `CODEX_HOME` bypasses
+this shared file. After switching accounts, remove the old snapshot and
+restart the job. The plist contains absolute paths. Regenerate it after
+moving the checkout or changing the Node installation.
+
+To uninstall, run `launchctl bootout "gui/$(id -u)/$job"` in the same shell,
+then move the plist and cached JSON to Trash.
+
+### Signing local builds
+
+Set `STREAMDECKCODEX_CODESIGN_IDENTITY` to an available Developer ID Application
+or Apple Development signing identity before `npm run build`. The build signs
+and verifies `bin/codex-ui-control` with a stable identifier. Choose the
+same identity on subsequent builds. Leave the variable unset for the default
+local build. Signing does not grant Accessibility. If needed, enable the
+new helper once in System Settings → Privacy & Security → Accessibility.
+
 ### Reporting a bug
 
 Use the [bug report

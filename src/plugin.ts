@@ -96,7 +96,10 @@ export const refresh = async (): Promise<void> =>
     await observeProviders();
     // The account-usage fetch spawns the app server at most once per window;
     // it runs off the critical path and keys render the last cached value.
-    void codexStore.usageSnapshot((message) => streamDeck.logger.warn(message));
+    void codexStore.usageSnapshot(
+      (message) => streamDeck.logger.warn(message),
+      (message) => streamDeck.logger.info(message),
+    );
     // Antigravity answers over localhost; its keys render the last reading.
     void antigravityStore.refresh();
     // One bounded composer observation per tick feeds every key that projects

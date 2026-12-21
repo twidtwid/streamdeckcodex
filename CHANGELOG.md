@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- Add an optional macOS LaunchAgent for weekly Codex usage when the app server cannot read preferences from Stream Deck.
+- Support signing the native accessibility helper with a local identity during builds.
+
 ## 0.3.0-beta.3 — 2026-11-14
 
 - Update to Stream Deck SDK 3.0.7, CLI 1.10.6, and current build and test

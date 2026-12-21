@@ -146,9 +146,9 @@ export class AppServerRpcClient {
     this.#write({ method, params });
   }
 
-  async close(): Promise<void> {
+  async close(naturalExitMs = 100): Promise<void> {
     if (!this.#closed) this.#closed = true;
-    const reaped = await this.#terminate();
+    const reaped = await this.#terminate(naturalExitMs);
     this.#failAll(new Error("Codex app server request ended"));
     if (!reaped) {
       throw new Error("Codex app server did not exit after SIGKILL");
@@ -211,8 +211,8 @@ export class AppServerRpcClient {
     this.#pending.clear();
   }
 
-  #terminate(): Promise<boolean> {
-    this.#termination ??= terminateAndReap(this.#child);
+  #terminate(naturalExitMs = 100): Promise<boolean> {
+    this.#termination ??= terminateAndReap(this.#child, { naturalExitMs });
     return this.#termination;
   }
 }

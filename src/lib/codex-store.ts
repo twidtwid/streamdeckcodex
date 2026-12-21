@@ -27,6 +27,7 @@ import {
   reduceRolloutEvents,
   type RolloutEvent,
 } from "./rollout-status.js";
+import { readUsageFile, USAGE_FILE } from "./usage-file.js";
 import { fetchAccountUsage, parseLatestUsage } from "./usage.js";
 import { activeDesktopThreadId } from "./desktop-active.js";
 import {
@@ -424,6 +425,8 @@ export class CodexStore {
   /** One warning per reason per outage. Bounded by the reason union. */
   readonly #usageFailures = new Set<AvailabilityReason>();
   #usagePromise: Promise<UsageSnapshot | undefined> | undefined;
+  readonly #usageFile: string | undefined;
+  #agentActive = false;
   readonly #usageFetcher: () => Promise<UsageSnapshot>;
   #contextCache:
     | {
@@ -480,9 +483,18 @@ export class CodexStore {
       rolloutReader?: (path: string) => string;
       rolloutParser?: (content: string) => RolloutEvent[];
       modelReader?: (path: string) => string;
+      usageFile?: string;
       usageFetcher?: () => Promise<UsageSnapshot>;
     } = {},
   ) {
+    this.#usageFile =
+      options.usageFile ??
+      (process.platform === "darwin" &&
+      !options.usageFetcher &&
+      !options.codexHome &&
+      !process.env.CODEX_HOME
+        ? USAGE_FILE
+        : undefined);
     this.#usageFetcher = options.usageFetcher ?? fetchAccountUsage;
     this.codexHome = options.codexHome ?? resolveCodexHome();
     this.databasePath =
@@ -1018,12 +1030,27 @@ export class CodexStore {
    */
   async usageSnapshot(
     warn?: (message: string) => void,
+    info?: (message: string) => void,
   ): Promise<UsageSnapshot | undefined> {
     const now = Date.now();
-    if (this.#usageCache && now - this.#usageCache.at < USAGE_CACHE_MS) {
+    if (this.#usagePromise) return this.#usagePromise;
+    const external = this.#usageFile && readUsageFile(this.#usageFile, now);
+    if (external) {
+      this.#usageFailures.clear();
+      this.#usageCache = { at: now, snapshot: external };
+      if (!this.#agentActive)
+        info?.("Codex usage ready from LaunchAgent snapshot");
+      this.#agentActive = true;
+      return external;
+    }
+    if (
+      !this.#agentActive &&
+      this.#usageCache &&
+      now - this.#usageCache.at < USAGE_CACHE_MS
+    ) {
       return this.#usageCache.snapshot;
     }
-    if (this.#usagePromise) return this.#usagePromise;
+    this.#agentActive = false;
 
     this.#usagePromise = (async () => {
       let snapshot: UsageSnapshot | undefined;
