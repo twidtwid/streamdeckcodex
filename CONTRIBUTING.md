@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Stream Deck Codex Companion.
+Thanks for helping improve DeckMeter.
 
 ## Before opening an issue
 

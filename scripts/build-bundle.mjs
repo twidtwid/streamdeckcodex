@@ -36,5 +36,5 @@ await build({
 });
 
 console.log(
-  `Built Codex Companion ${buildInfo.pluginVersion} ${buildInfo.commit} (${buildInfo.treeState})`,
+  `Built DeckMeter ${buildInfo.pluginVersion} ${buildInfo.commit} (${buildInfo.treeState})`,
 );
