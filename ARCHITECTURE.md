@@ -63,8 +63,7 @@ Its first read captures a witness across the bounded local activity sources;
 subsequent reads inspect only bytes appended since those saved cursors. A focus
 or file-continuity change invalidates the witness and forces one full recapture.
 A failed observation counts toward the same cadence as a successful one, so an
-unreachable Codex never raises the spawn rate. The 30-second account-usage
-fetch runs off the tick's critical path; keys render the last cached value.
+unreachable Codex never raises the spawn rate. On macOS with the default Codex home, a fresh account snapshot from the optional per-user LaunchAgent takes priority over the 30-second direct RPC cache. The agent runs once a minute outside Stream Deck. A missing, invalid or five-minute-old file returns control to the bounded RPC and rollout fallback. Keys render the last cached value while an RPC is in flight.
 
 User actions do not rely on that background cache as proof of a mutation. Each
 chat-targeted action captures or verifies the exact visible task/window, refuses

@@ -5,6 +5,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nativeHelperPath } from "./lib/native-helper-path.mjs";
 
+import { signNativeHelper } from "./lib/sign-native.mjs";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = nativeHelperPath(root);
 mkdirSync(dirname(output), { recursive: true });
@@ -56,3 +58,5 @@ if (result.error) throw result.error;
 if (result.status !== 0) {
   throw new Error(`swiftc exited with ${result.status ?? "unknown status"}`);
 }
+
+signNativeHelper(output, process.env.STREAMDECKCODEX_CODESIGN_IDENTITY);

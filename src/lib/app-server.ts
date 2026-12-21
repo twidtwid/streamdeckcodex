@@ -112,7 +112,8 @@ export async function callReadOnlyAppServer(
         lastWorkingBinary = executable;
         return result;
       } finally {
-        await client.close().catch(() => undefined);
+        // Give Codex time to finish background cleanup after stdin EOF.
+        await client.close(2500).catch(() => undefined);
       }
     } catch (error) {
       lastError = error;
