@@ -17,6 +17,8 @@ const manifest = JSON.parse(
   }>;
   Author: string;
   Category: string;
+  Name: string;
+  Description: string;
   CategoryIcon: string;
   Icon: string;
   Nodejs: { Version: string };
@@ -109,7 +111,11 @@ describe("Stream Deck manifest", () => {
 
   it("ships Marketplace-compliant metadata and action-list artwork", () => {
     expect(manifest.Author).toBe("Todd Dailey");
-    expect(manifest.Category).toBe("Codex + Claude Companion");
+    expect(manifest.Name).toBe("DeckMeter");
+    expect(manifest.Category).toBe(manifest.Name);
+    for (const provider of ["Claude", "Codex", "Antigravity"]) {
+      expect(manifest.Description).toContain(provider);
+    }
     expect(manifest.SupportURL).toBe(
       "https://github.com/twidtwid/streamdeckcodex/issues",
     );
@@ -141,6 +147,27 @@ describe("Stream Deck manifest", () => {
       expect(svg, icon).toContain('stroke="#FFFFFF"');
       expect(svg, icon).not.toContain('fill="#07090C"');
       expect(svg, icon).not.toContain("<linearGradient");
+    }
+  });
+
+  it("ships the social preview, Marketplace artwork and icon at their upload sizes", () => {
+    const dimensions = (file: string) => {
+      const image = readFileSync(file);
+      expect(image.subarray(1, 4).toString(), file).toBe("PNG");
+      return [image.readUInt32BE(16), image.readUInt32BE(20)];
+    };
+    expect(dimensions("assets/social-preview.png")).toEqual([1280, 640]);
+    expect(dimensions("marketplace/media/app-icon.png")).toEqual([288, 288]);
+    for (const name of [
+      "thumbnail",
+      "gallery-01-live-status",
+      "gallery-02-controls",
+      "gallery-03-workflows",
+      "gallery-04-key-actions",
+    ]) {
+      expect(dimensions("marketplace/media/" + name + ".png"), name).toEqual([
+        1920, 960,
+      ]);
     }
   });
 

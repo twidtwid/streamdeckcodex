@@ -1,35 +1,24 @@
-# Marketplace media
+# DeckMeter artwork
 
-`npm run marketplace:media` creates the public PNG artwork for Elgato Maker
-Console in `marketplace/media/`:
+Run `npm ci` and `npm run marketplace:media` from the repository root with
+Node.js 24+, ImageMagick and librsvg on your PATH. The same command refreshes
+the social preview and the Marketplace artwork.
 
-- `thumbnail.png` — primary product image
-- `gallery-01-live-status.png`
-- `gallery-02-controls.png`
-- `gallery-03-workflows.png`
-- `gallery-04-key-actions.png`
-- `app-icon.png` — 288 × 288 Maker Console app icon
+| File                                           | Pixels     | Content                             |
+| ---------------------------------------------- | ---------- | ----------------------------------- |
+| `assets/social-preview.png` and `.jpg`         | 1280 × 640 | GitHub preview                      |
+| `marketplace/media/thumbnail.png`              | 1920 × 960 | Three providers on a 3×3 grid       |
+| `marketplace/media/gallery-01-live-status.png` | 1920 × 960 | Quota and context                   |
+| `marketplace/media/gallery-02-controls.png`    | 1920 × 960 | Permission modes                    |
+| `marketplace/media/gallery-03-workflows.png`   | 1920 × 960 | Stream Deck + touch strip and dials |
+| `marketplace/media/gallery-04-key-actions.png` | 1920 × 960 | Local processing and privacy        |
+| `marketplace/media/app-icon.png`               | 288 × 288  | Maker Console icon                  |
 
-Every image is a 1920 × 960 PNG. Maker Console uploads come straight from
-this directory; there is no separate submission copy to keep in sync. The
-generator builds the compositions from the project’s generated profile-key
-renderings in `.cache/profile-visual-qa`.
-Those renders contain only this project’s original key artwork; the media does
-not include Codex, Stream Deck, or other application screenshots.
+The gallery keeps its original filenames for existing links. The generator
+renders sample values through the plugin's SVG functions and reads the dial
+layout from the plugin. All examples use synthetic data. The illustrated
+nine-key layout is one way to arrange the actions. It is not a bundled profile.
 
-If the visual-QA cache is missing, the generator first runs the same local
-profile-rendering script as `npm run qa:visuals`. To refresh the source artwork
-explicitly, run that command before generating Marketplace media.
-
-## Claims represented in the artwork
-
-- Model-specific profiles are bundled for Stream Deck, Mini, Neo, XL, and
-  Stream Deck +. Button-only profiles contain no encoder actions.
-- Every profile has live chat status, controls, and workflow pages. Dials are
-  an additional Stream Deck + feature.
-- The named controls and status views are provided by the plugin. The artwork
-  does not imply affiliation with OpenAI, Elgato, Corsair, or any other brand.
-
-Before upload, verify that the release’s supported macOS, Stream Deck, and
-Codex versions still match the repository README and release notes.
-Refer to the product as the **Stream Deck App** in Maker Console copy.
+Before uploading, compare the generated images with the [listing](LISTING.md)
+and complete the [Marketplace checklist](../MARKETPLACE.md). GitHub's social
+preview is a separate repository setting.

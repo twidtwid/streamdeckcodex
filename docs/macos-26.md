@@ -1,4 +1,6 @@
-# macOS runtime and controls
+# DeckMeter on macOS
+
+Formerly Stream Deck Codex. The plugin directory, LaunchAgent label and helper path stay the same after the name change.
 
 ## Accessibility
 

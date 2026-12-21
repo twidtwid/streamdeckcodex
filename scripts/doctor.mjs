@@ -98,7 +98,7 @@ try {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(
-      `Codex Companion ${report.build.pluginVersion} ${report.build.commit} (${report.build.treeState})`,
+      `DeckMeter ${report.build.pluginVersion} ${report.build.commit} (${report.build.treeState})`,
     );
     console.log(`Installed: ${report.installed.classification}`);
     console.log(

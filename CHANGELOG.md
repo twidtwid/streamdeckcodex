@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- Rename the plugin and Stream Deck category to DeckMeter. Retain existing profile names, action IDs, helper path and usage agent label.
+- Refresh the Marketplace and social artwork with live key designs for Claude, Codex and Antigravity.
+
 ## 0.3.0-beta.4 — 2026-12-20
 
 - Build the native helper for Apple Silicon and Intel with the macOS 13 deployment target declared by the plugin.

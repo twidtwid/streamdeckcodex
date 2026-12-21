@@ -70,7 +70,7 @@ const antigravityPermissions = new AntigravityPermissionsAction();
 
 streamDeck.logger.setLevel("info");
 streamDeck.logger.info(
-  `Starting Codex Companion ${BUILD_INFO.pluginVersion} ${BUILD_INFO.commit} (${BUILD_INFO.treeState})`,
+  `Starting DeckMeter ${BUILD_INFO.pluginVersion} ${BUILD_INFO.commit} (${BUILD_INFO.treeState})`,
 );
 streamDeck.actions.registerAction(agentStatus);
 streamDeck.actions.registerAction(agentNavigator);
@@ -150,7 +150,7 @@ const healthTransitions = new HealthTransitionLogger();
 let lastComposerFailure: string | undefined;
 
 const refreshCoordinator = createRefreshCoordinator(refresh, 1250, (error) =>
-  streamDeck.logger.error("Failed to refresh Codex companion state", error),
+  streamDeck.logger.error("Failed to refresh DeckMeter state", error),
 );
 // Each Codex binary that fails is logged once per failure class, then the
 // next installed binary answers. Only the path and the class are logged.

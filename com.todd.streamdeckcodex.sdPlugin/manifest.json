@@ -277,7 +277,7 @@
     {
       "Controllers": ["Keypad"],
       "Icon": "imgs/actions/context",
-      "Name": "Companion Health",
+      "Name": "DeckMeter Health",
       "PropertyInspectorPath": "ui/inspector.html",
       "States": [
         {
@@ -293,12 +293,12 @@
     "mac": ["com.openai.codex"]
   },
   "Author": "Todd Dailey",
-  "Category": "Codex + Claude Companion",
+  "Category": "DeckMeter",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",
-  "Description": "Independent Stream Deck companion for Codex and Claude Code Desktop. Claude controls are experimental and capability-gated.",
+  "Description": "Usage, context and permissions for Claude, Codex and Antigravity on Stream Deck. Formerly Stream Deck Codex.",
   "Icon": "imgs/plugin",
-  "Name": "Codex + Claude Companion",
+  "Name": "DeckMeter",
   "Nodejs": {
     "Version": "24"
   },

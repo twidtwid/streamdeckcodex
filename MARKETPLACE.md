@@ -1,12 +1,10 @@
-> Claude integration prerelease: Local and SSH native controls are qualified.
-> The candidate has not completed physical hardware acceptance and is not
-> ready for Marketplace publication. Generated gallery images identify the Claude
-> development preview and show established Codex examples. See the
-> [capability matrix](docs/claude-integration-research.md).
+# DeckMeter · Elgato Marketplace readiness
 
-# Elgato Marketplace readiness
+> The listing is a draft. Verify the $4.20 price, product name and signed
+> installer in Maker Console. Hardware acceptance remains open. The GitHub
+> edition stays free and open source.
 
-This checklist maps Codex Companion to Elgato's current official requirements.
+This checklist maps DeckMeter to Elgato's current official requirements.
 It is release evidence, not a substitute for Maker Console review.
 
 ## Plugin package
@@ -67,7 +65,7 @@ Before submitting:
 1. Confirm the Marketplace organization name is exactly `Todd Dailey`,
    matching the manifest author. The established
    `com.todd.streamdeckcodex` UUID must not change after publication.
-2. Confirm `Codex Companion` is still unique in Marketplace search.
+2. Confirm `DeckMeter` is still unique in Marketplace search.
 3. Upload the packaged plugin, 1920 × 960 thumbnail, at least three 1920 × 960
    gallery PNGs, description, support link, and release notes.
 4. Download the processed DRM build from Maker Console and repeat install,

@@ -1,10 +1,21 @@
-# Stream Deck Codex Companion
+# DeckMeter
 
 [![CI](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Control Codex on macOS with Stream Deck keys for chat status, commands,
-workflows, approvals, usage, and context. Stream Deck + adds four live dials.
+**Claude, Codex and Antigravity on Stream Deck for macOS.** See how much
+quota and context you have left and change permissions from the keys.
+
+![DeckMeter showing three provider columns and rows for usage, context and permissions](assets/social-preview.png)
+
+DeckMeter was formerly Stream Deck Codex. Existing profiles, action IDs and
+the Accessibility helper keep their original identifiers. The downloadable
+files still use `streamdeckcodex`.
+
+**Free and open source on GitHub.** The planned Elgato Marketplace edition
+offers a signed one-click install for **$4.20**. You can also download the
+[free three-provider preview](https://github.com/twidtwid/streamdeckcodex/releases/tag/v0.3.0-beta.4)
+under the previous name.
 
 [Download stable v0.2.5 for Codex](https://github.com/twidtwid/streamdeckcodex/releases/tag/v0.2.5) ·
 [Install](#install-from-github) · [Find your device profile](#included-codex-profiles)
@@ -86,7 +97,7 @@ This is an unofficial community project. It is not affiliated with or endorsed
 by OpenAI, Anthropic, Work Louder, Elgato, or Corsair, and it includes no proprietary
 OpenAI artwork or source.
 
-![Stream Deck Codex Companion running on a Stream Deck +](assets/hardware/stream-deck-plus.jpg)
+![DeckMeter running on a Stream Deck +](assets/hardware/stream-deck-plus.jpg)
 
 > **Hardware testing** covers earlier Stream Deck + builds. The Stream Deck,
 > Mini, Neo, and XL profiles pass automated checks and Elgato validation.
@@ -97,16 +108,16 @@ OpenAI artwork or source.
 Requirements:
 
 - macOS 13 or newer
-- [Codex desktop](https://openai.com/codex/) installed and signed in, or Claude Desktop for the preview
+- [Codex desktop](https://openai.com/codex/) installed and signed in, or a signed-in Claude Code Desktop or Antigravity session for the preview
 - Stream Deck 7.1 or newer
 - Stream Deck, Stream Deck Mini, Stream Deck Neo, Stream Deck XL, or Stream
   Deck +; dials require Stream Deck +
 
 1. Choose a [release](https://github.com/twidtwid/streamdeckcodex/releases).
-   Stable v0.2.5 includes Codex profiles. Claude Code requires a preview build.
+   Stable v0.2.5 includes Codex profiles. Claude and Antigravity require a preview build.
 2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from that release.
 3. Double-click the downloaded file and approve installation in Stream Deck.
-4. Open Codex and select a chat, or select an existing Claude Code session and choose Claude Code in the action inspector.
+4. Select a Codex chat, choose a Claude Code session, or open an Antigravity conversation. Pick the matching actions in Stream Deck.
 5. In **System Settings → Privacy & Security → Accessibility**, enable
    **Stream Deck**, **trampoline_handler** if listed, and the
    [installed codex-ui-control helper](docs/macos-26.md#accessibility).
@@ -117,7 +128,7 @@ Left stays cached on macOS 26, see [optional usage agent](#optional-macos-usage-
 
 ### Included Codex profiles
 
-The editable profile for the connected model should install automatically.
+The original **Codex Companion** profile for the connected model should install automatically.
 Stream Deck + opens on Agents & Sessions, followed by Live Controls, then the
 five workflow pages. The button-only layouts (Stream Deck, Mini, Neo, XL) open
 on Live Controls, followed by Agents & Sessions, then the workflow pages. Mini
@@ -198,7 +209,7 @@ Codex version, and the failing action when
   live dial feedback. Available models and reasoning levels come from the
   signed-in Codex model catalog; Ultra appears only when the selected model
   advertises it.
-- Provides an optional read-only Companion Health action and `npm run doctor`
+- Provides an optional read-only DeckMeter Health action and `npm run doctor`
   report. The Health action is not placed on any bundled page; add it from the
   action list, and press it to cycle through focus, permissions, context,
   model, reasoning, usage, and input.
@@ -272,10 +283,10 @@ closed and displays an alert.
 Current Codex builds may expose the empty composer hint as its accessibility
 value. The composer's Model/Effort picker shows the live state in its title,
 offers models under **Select model**, and sets effort with a model-dependent
-**Power** control whose ladder depends on the chat. The companion reads the
+**Power** control whose ladder depends on the chat. DeckMeter reads the
 title without opening anything, selects models from that list, and steps the
 Power control using the segment count in its readout. Cache-only Max is omitted
-because current pickers skip it. The companion selects the current model explicitly before changing
+because current pickers skip it. DeckMeter selects the current model explicitly before changing
 effort, refuses a segment that changes the model, and verifies the visible title
 after each apply. Five- and six-segment readouts are supported. The task must
 be active, but the composer does not need a blinking cursor.
@@ -391,7 +402,7 @@ Include the plugin build SHA printed by `npm run doctor -- --json`.
   is replaced.
 - Stream Deck preserves customized profiles during plugin upgrades; profiles
   do not auto-update in place.
-- The companion never fetches remote transcripts. For chats without a local
+- DeckMeter never fetches remote transcripts. For chats without a local
   record, context and permissions depend on a supported Desktop route and
   visible controls in a single focused window. Model and effort still require
   local state. Account usage works independently.
@@ -483,7 +494,7 @@ before creating the installer.
 
 ## Attribution
 
-Every redistributable pictogram is generated from
+The DeckMeter mark uses three rising meters. Action pictograms come from
 [Lucide](https://lucide.dev/). YEET is an original outlined wordmark generated
 from the open-licensed Barlow Condensed Black Italic font. No installed
 ChatGPT/Codex or Codex Micro artwork is embedded.
