@@ -56,7 +56,7 @@ It is release evidence, not a substitute for Maker Console review.
       installed.
 - [x] Documentation names macOS, supported device families, and dial-only
       features.
-- [x] Button-only support is labeled beta until independent hardware testing.
+- [x] The README distinguishes automated checks from physical hardware results.
 
 ## Maker Console handoff
 

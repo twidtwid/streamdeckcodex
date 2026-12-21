@@ -12,19 +12,17 @@ DeckMeter was formerly Stream Deck Codex. Existing profiles, action IDs and
 the Accessibility helper keep their original identifiers. The downloadable
 files still use `streamdeckcodex`.
 
-[**Download DeckMeter v0.3.0-beta.5**](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.0-beta.5)
+[**Download DeckMeter v0.3.1**](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.1)
 for macOS 13 or later. The free, open-source installer includes a Developer ID-signed
 helper for Apple Silicon and Intel. No Marketplace account is required.
 
 [Website](https://deckmeter.dev) · [Support](https://deckmeter.dev/support.html) · [Privacy](https://deckmeter.dev/privacy.html)
 
-[Download stable v0.2.5 for Codex](https://github.com/twidtwid/deckmeter/releases/tag/v0.2.5) ·
 [Install](#install-from-github) · [Find your device profile](#included-codex-profiles)
 
-> **v0.3.0-beta.5 preview** supports Claude Code Desktop, Codex and Antigravity.
+> **DeckMeter v0.3.1** supports Claude Code Desktop, Codex and Antigravity.
 > [Set up macOS 26, Accessibility and the optional usage helper](docs/macos-26.md).
-> **GitHub release users never need to sign anything.** Physical Mini and Plus
-> acceptance for this preview is still pending.
+> **GitHub release users never need to sign anything.**
 >
 > Shared actions offer **Codex**, **Claude Code**, or **Follow active app**.
 > Missing settings preserve Codex behavior. Opt-in `streamdeckai-*` profiles follow
@@ -102,19 +100,19 @@ OpenAI artwork or source.
 
 > **Hardware testing** covers earlier Stream Deck + builds. The Stream Deck,
 > Mini, Neo, and XL profiles pass automated checks and Elgato validation.
-> These button-only profiles remain in beta pending independent hardware tests.
+> Full physical acceptance of this build on Mini and Stream Deck + is still pending.
 
 ## Install from GitHub
 
 Requirements:
 
 - macOS 13 or newer
-- [Codex desktop](https://openai.com/codex/) installed and signed in, or a signed-in Claude Code Desktop or Antigravity session for the preview
+- [Codex desktop](https://openai.com/codex/) installed and signed in, or a signed-in Claude Code Desktop or Antigravity session
 - Stream Deck 7.1 or newer
 - Stream Deck, Stream Deck Mini, Stream Deck Neo, Stream Deck XL, or Stream
   Deck +; dials require Stream Deck +
 
-1. Open the [DeckMeter beta.5 release](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.0-beta.5).
+1. Open the [DeckMeter v0.3.1 release](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.1).
 2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from that release.
 3. Double-click the downloaded file and approve installation in Stream Deck.
 4. Select a Codex chat, choose a Claude Code session, or open an Antigravity conversation. Pick the matching actions in Stream Deck.
@@ -153,7 +151,7 @@ There is no bundled Galleon profile. If the Stream Deck app recognizes the
 keyboard, try placing individual actions in a new profile for that device.
 Galleon controls have not been verified on macOS.
 
-### Shared profiles in the preview
+### Shared profiles
 
 For builds that include `streamdeckai-*` assets, replace `streamdeckcodex-`
 with `streamdeckai-` in the filenames above. These are the **Codex + Claude Master** profiles,
@@ -187,7 +185,7 @@ on them. Hold PTT while speaking and release the key to stop.
 
 Please include the exact Stream Deck model, macOS version, Stream Deck version,
 Codex version, and the failing action when
-[reporting a beta issue](https://github.com/twidtwid/deckmeter/issues/new?template=bug_report.yml).
+[reporting an issue](https://github.com/twidtwid/deckmeter/issues/new?template=bug_report.yml).
 
 ## What it does
 
@@ -354,7 +352,7 @@ matching reason code:
 
 Open the [matching profile](#included-codex-profiles) from your release. If
 the model-specific profile still does not appear, confirm the Stream Deck App
-recognizes the device, then include its exact model in a beta bug report.
+recognizes the device, then include its exact model in your bug report.
 
 ### Usage or Context shows no data
 
