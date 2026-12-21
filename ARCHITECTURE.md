@@ -2,18 +2,19 @@
 
 See [macOS runtime and controls](docs/macos-26.md) for the optional usage agent, Accessibility boundaries and current desktop targeting.
 
-DeckMeter is a local macOS plugin with three runtime layers:
+DeckMeter registers actions in TypeScript, renders their state as SVG and uses
+a signed Swift helper for macOS Accessibility. The helper's filename and the
+`com.todd.streamdeckcodex` UUID are shared across providers for compatibility.
 
-1. The TypeScript plugin registers Stream Deck actions, maintains a read-only
-   view of recent Codex tasks, renders keys and dials, and serializes refreshes.
-2. The Swift helper reads and operates only the frontmost Codex window through
-   macOS Accessibility. Mutations require an exact task/window witness and a
-   visible postcondition.
-3. Codex's bundled local app-server supplies account limits, model metadata,
-   and task-setting updates through a bounded JSON-line client.
+| App and stripe                 | Usage and context                                                                                 | Permission changes                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Claude Code · peach `#FFB59E`  | Visible quota, reset credits and context. A matched local transcript can supply tokens used.      | Verify the foreground Code session and its picker or Remote Control submenu.                     |
+| Codex · cyan `#33D9FF`         | Local app-server usage or optional snapshot. Chat-specific token records or a visible percentage. | Check the focused Codex chat and verify the resulting composer mode.                             |
+| Antigravity · violet `#D08AFF` | Read-only quota and conversation metadata from its local language server.                         | Select and verify an offered composer preset through Accessibility, including in the background. |
 
-There is no companion cloud service, API key, telemetry, or direct write to
-Codex's databases, rollout files, or configuration.
+DeckMeter has no cloud service or telemetry. It never writes directly to
+Codex's database, rollouts or configuration. The app-server also supplies
+model metadata and handles supported task-setting updates.
 
 ## Source layout
 
@@ -31,6 +32,7 @@ Codex's databases, rollout files, or configuration.
 | `src/lib/bounded-process.ts`                                 | Output caps and TERM/KILL/reap lifecycle shared by child processes                                        |
 | `src/lib/desktop-active.ts`                                  | Focused-thread witness from the Codex desktop logs                                                        |
 | `src/lib/rollout-status.ts`                                  | Rollout JSONL reduction into idle/running/unread/needs-input/error                                        |
+| `src/lib/providers/claude.ts`, `native/Claude.swift`         | Claude Code controls, session matching, quota and context                                                 |
 | `src/lib/antigravity.ts`, `native/Antigravity.swift`         | Google Antigravity quota and context over its local server; composer permission preset over Accessibility |
 | `src/lib/context.ts`, `usage.ts`                             | Token-context and account-usage parsing and availability                                                  |
 | `src/lib/model.ts`, `reasoning.ts`                           | Model catalog filtering and dial preview/apply state                                                      |
@@ -56,7 +58,7 @@ Codex's databases, rollout files, or configuration.
 | `marketplace/`, `assets/`                                    | Maker Console media and the fonts and photos the generators use                                           |
 | `test/`                                                      | Unit, compiled-native, event-path, profile, visual, and safety regression tests                           |
 
-## Runtime flow
+## Codex refresh flow
 
 The refresh coordinator runs every 1.25 seconds and collapses overlapping ticks
 into one queued refresh. Cheap task/status data can update every tick. The more
@@ -76,8 +78,9 @@ visible UI before displaying success.
 
 - Native commands are a fixed allow-list; action payloads cannot execute shell
   commands.
-- Model, Reasoning, Plan, FAST, Permissions, PTT, and workflow operations are
-  scoped to the frontmost primary Codex chat.
+- Codex Model, Reasoning, Plan, FAST, Permissions, PTT, and workflow operations are
+  scoped to the frontmost primary Codex chat. Claude controls require the
+  foreground Code tab. Antigravity requires an unambiguous composer for preset changes.
 - Dial rotation changes only local preview state. A press performs at most one
   apply transaction.
 - Synthesized key or mouse input is not used for PTT. The out-of-process
@@ -102,7 +105,7 @@ read-only doctor report. Connected mutation QA is deliberately separate; see
 
 ## Desktop provider boundary
 
-`ProviderAction` routes all SDK events using per-action settings. `CodexProvider`
+`ProviderAction` routes shared Claude Code and Codex events using per-action settings. `CodexProvider`
 retains the established action/store/native stack and filters its refresh collection
 to Codex-bound controls. `ClaudeProvider` uses the same bounded native invocation
 transport with separate Claude selectors and identity checks. A shared queue prevents
@@ -115,3 +118,19 @@ settings bind to Codex. Provider badges are composed by the existing render cach
 so unchanged transports remain deduplicated. The profile builder derives a second
 opt-in set with distinct identities and automatic provider settings from the same
 canonical profile sources. No second profile contract is maintained.
+
+## Antigravity actions
+
+`src/actions/antigravity.ts` registers three dedicated keys outside the shared
+provider picker. Left advances a per-key cursor through the model groups and
+their available weekly and five-hour buckets. Context requests a refresh.
+The store caches quota for 30 seconds and conversation metadata for three.
+
+The store finds a running daemon under `~/.gemini/antigravity/daemon/` and
+sends its per-launch CSRF token only to the loopback port in the descriptor.
+The three read operations are `RetrieveUserQuotaSummary`,
+`GetAllCascadeTrajectories` and `GetCascadeTrajectoryGeneratorMetadata`.
+Context uses the most recent view time, falling back to modification time,
+and compares estimated usage with the reported window size. A missing daemon
+clears the readings. Permissions uses a separate native read or cycle command.
+A quota result never authorizes a menu change.

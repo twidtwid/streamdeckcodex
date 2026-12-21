@@ -1,11 +1,19 @@
 # DeckMeter · Elgato Marketplace readiness
 
 > The listing is a draft. Verify the $4.20 price, product name and signed
-> installer in Maker Console. Hardware acceptance remains open. The GitHub
-> edition stays free and open source.
+> installer in Maker Console. The [GitHub release](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.1)
+> is free and open source. Test the processed Marketplace package separately.
 
 This checklist maps DeckMeter to Elgato's current official requirements.
 It is release evidence, not a substitute for Maker Console review.
+
+## Provider coverage
+
+Check the [listing](marketplace/LISTING.md) against the [three-row layout](README.md#build-a-33-layout).
+Claude Code uses peach, Codex cyan and Antigravity violet. The Antigravity
+keys read quota buckets and context from the local daemon. Only the preset
+key changes permissions, through the visible composer. Add all three by hand.
+Keep **Follow active app** and the shared profiles scoped to Claude Code and Codex.
 
 ## Plugin package
 
@@ -58,12 +66,15 @@ It is release evidence, not a substitute for Maker Console review.
       features.
 - [x] The README distinguishes automated checks from physical hardware results.
 
+The [hardware record](CONTRIBUTING.md#hardware-credits) covers Corsair Galleon
+100 SD, Stream Deck + and Stream Deck Mini. Galleon uses manual placement.
+Track XL, MK.2, Neo and Studio tests separately.
+
 ## Maker Console handoff
 
 Before submitting:
 
-1. Confirm the Marketplace organization name is exactly `Todd Dailey`,
-   matching the manifest author. The established
+1. Confirm the Marketplace organization matches the manifest author. The established
    `com.todd.streamdeckcodex` UUID must not change after publication.
 2. Confirm `DeckMeter` is still unique in Marketplace search.
 3. Upload the packaged plugin, 1920 × 960 thumbnail, at least three 1920 × 960

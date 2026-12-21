@@ -7,7 +7,7 @@ body:
     id: problem
     attributes:
       label: Problem
-      description: What limitation or workflow problem should this solve?
+      description: Which device and apps (Claude Code, Codex or Antigravity) are affected? What should change?
     validations:
       required: true
 
@@ -29,5 +29,5 @@ body:
     attributes:
       label: Project boundaries
       options:
-        - label: This proposal preserves local-only operation and does not require Codex credentials.
+        - label: This proposal preserves local-only operation and requires no API keys or pasted tokens.
           required: true

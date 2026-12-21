@@ -19,6 +19,11 @@ renders sample values through the plugin's SVG functions and reads the dial
 layout from the plugin. All examples use synthetic data. The illustrated
 nine-key layout is one way to arrange the actions. It is not a bundled profile.
 
+Check the columns against [the layout guide](../README.md#build-a-33-layout).
+Claude Code uses peach, Codex cyan and Antigravity violet. Read down each
+column for usage, context and permissions. Antigravity has dedicated keys.
+The shared profiles and Plus dial examples cover Claude Code and Codex.
+
 Before uploading, compare the generated images with the [listing](LISTING.md)
 and complete the [Marketplace checklist](../MARKETPLACE.md). GitHub's social
 preview is a separate repository setting.

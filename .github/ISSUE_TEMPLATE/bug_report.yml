@@ -6,13 +6,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Do not include Codex transcripts, rollout data, credentials, account details, or private filesystem paths.
+        Omit transcripts, rollout data, daemon descriptors, tokens, account details and private paths.
 
   - type: input
     id: version
     attributes:
       label: Plugin version
-      placeholder: 0.2.2
+      placeholder: 0.3.1
     validations:
       required: true
 
@@ -21,7 +21,7 @@ body:
     attributes:
       label: Doctor build line
       description: The first line printed by `npm run doctor` (version, commit, tree state), or the plugin version from the Stream Deck app if you installed a release
-      placeholder: Codex Companion 0.2.2.0 1a2b3c4… (clean)
+      placeholder: DeckMeter 0.3.1.0 1a2b3c4… (clean)
     validations:
       required: true
 
@@ -29,7 +29,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: macOS, Stream Deck App, and Codex App versions
+      description: Include macOS, Stream Deck and the affected app versions (Claude Code, Codex or Antigravity).
     validations:
       required: true
 
@@ -37,7 +37,7 @@ body:
     id: device
     attributes:
       label: Stream Deck model
-      description: For example Stream Deck +, 15-key Stream Deck, Mini, Neo, or XL
+      description: For example Corsair Galleon 100 SD, Stream Deck +, Mini, MK.2, Neo, XL or Studio.
     validations:
       required: true
 
@@ -45,7 +45,7 @@ body:
     id: problem
     attributes:
       label: What happened?
-      description: Describe the observed and expected behavior.
+      description: Include the action name, app selection and expected and observed behavior.
     validations:
       required: true
 

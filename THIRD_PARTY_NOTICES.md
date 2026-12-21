@@ -30,7 +30,7 @@ The implementation was informed by these public projects:
 - [AgentDeck](https://github.com/puritysb/AgentDeck) (MIT): thin-client design,
   useful offline states, encoder canvases, and Stream Deck Plus profile structure.
 - [Codex Usage for Stream Deck Plus](https://github.com/Lucxar/elgato-streamdeck-codex-usage)
-  (MIT): local-only privacy and security practices for a Codex companion.
+  (MIT): local-only privacy and security practices for displaying Codex usage.
 - [Codex Deck](https://github.com/dazer1234/codex-stream-deck) (MIT): confirmed
   the practical six-agent plus command-page pattern, native down/up semantics,
   model-aware reasoning controls, and the importance of never distributing
