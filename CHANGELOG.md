@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## 0.3.0-beta.4 — 2026-12-20
 
+- Build the native helper for Apple Silicon and Intel with the macOS 13 deployment target declared by the plugin.
 - Refresh Lucide icons and dependencies and clarify which profiles fit each device (#74).
 - Recognize ChatGPT Codex conversations on `/c/` routes. Recover usage, context and permission controls and try the next Codex binary if the first fails (#75, #76).
 - Add an optional per-user LaunchAgent for Codex usage on macOS 26 and support stable signing of the Accessibility helper (#77). Release users never need to sign anything.

@@ -1,5 +1,12 @@
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,37 +33,59 @@ if (!nativeSources.some((file) => file.endsWith("/main.swift"))) {
   throw new Error("Native helper sources have no main.swift entry point");
 }
 
-const result = spawnSync(
-  "/usr/bin/xcrun",
-  [
-    "swiftc",
-    "-O",
-    ...nativeSources,
-    "-framework",
-    "AppKit",
-    "-framework",
-    "ApplicationServices",
-    "-o",
-    output,
-  ],
-  {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      ...(process.env["DEVELOPER_DIR"]
-        ? {}
-        : existsSync(xcodeDeveloper)
-          ? { DEVELOPER_DIR: xcodeDeveloper }
-          : {}),
-      CLANG_MODULE_CACHE_PATH:
-        process.env["CLANG_MODULE_CACHE_PATH"] ?? moduleCache,
-    },
-  },
+// The host SDK can default to a newer OS than the installer advertises.
+const manifest = JSON.parse(
+  readFileSync(resolve(dirname(output), "../manifest.json"), "utf8"),
 );
+const minimum = manifest.OS.find(
+  (entry) => entry.Platform === "mac",
+)?.MinimumVersion;
+if (!minimum) throw new Error("Missing macOS deployment target");
 
-if (result.error) throw result.error;
-if (result.status !== 0) {
-  throw new Error(`swiftc exited with ${result.status ?? "unknown status"}`);
+const buildDir = mkdtempSync(resolve(tmpdir(), "streamdeckcodex-swift-"));
+const options = {
+  stdio: "inherit",
+  env: {
+    ...process.env,
+    ...(process.env["DEVELOPER_DIR"]
+      ? {}
+      : existsSync(xcodeDeveloper)
+        ? { DEVELOPER_DIR: xcodeDeveloper }
+        : {}),
+    CLANG_MODULE_CACHE_PATH:
+      process.env["CLANG_MODULE_CACHE_PATH"] ?? moduleCache,
+  },
+};
+try {
+  const slices = ["arm64", "x86_64"].map((arch) => {
+    const slice = resolve(buildDir, arch, "codex-ui-control");
+    mkdirSync(dirname(slice));
+    execFileSync(
+      "/usr/bin/xcrun",
+      [
+        "swiftc",
+        "-O",
+        "-target",
+        `${arch}-apple-macos${minimum}`,
+        ...nativeSources,
+        "-framework",
+        "AppKit",
+        "-framework",
+        "ApplicationServices",
+        "-o",
+        slice,
+      ],
+      options,
+    );
+    return slice;
+  });
+  execFileSync(
+    "/usr/bin/xcrun",
+    ["lipo", "-create", ...slices, "-output", output],
+    options,
+  );
+} finally {
+  rmSync(buildDir, { recursive: true, force: true });
 }
 
 signNativeHelper(output, process.env.STREAMDECKCODEX_CODESIGN_IDENTITY);
