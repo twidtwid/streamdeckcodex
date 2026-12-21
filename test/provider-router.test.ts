@@ -276,6 +276,38 @@ describe("shared action adapter", () => {
       expect(key.calls.some((c) => c.method === "showAlert")).toBe(false);
     },
   );
+  it("renders both zero balances and returns to the countdown on three quota presses", async () => {
+    Object.assign(fake.observation, {
+      usageAvailability: "ready",
+      usagePeriod: "Weekly",
+      usageUsedPercent: 25,
+      usageResetLabel: "Sat 8:00 PM",
+      weeklyResetsAvailable: 0,
+      fableResetsAvailable: 0,
+    });
+    const { router } = action("claude-weekly", {
+      kind: "claude-weekly",
+      provider: "claude",
+    });
+    const key = new FakeStreamDeckAction({});
+    await router.onWillAppear(keyEvent(key));
+    for (const heading of ["WEEKLY RESETS", "FABLE RESETS", "CLAUDE LEFT"]) {
+      await router.onKeyDown(keyEvent(key));
+      await router.onKeyUp(keyEvent(key));
+      const svg = Buffer.from(
+        (
+          key.calls.filter((c) => c.method === "setImage").at(-1)!
+            .value as string
+        ).split(",")[1]!,
+        "base64",
+      ).toString();
+      expect(svg).toContain(heading);
+      expect(svg).toContain(
+        heading === "CLAUDE LEFT" ? ">75%</text>" : ">0</text>",
+      );
+      expect(svg).not.toContain("OPEN USAGE");
+    }
+  });
   it("cycles Claude allowance, weekly resets and Fable resets with cached counts after focus changes", async () => {
     Object.assign(fake.observation, {
       weeklyResetsAvailable: 2,

@@ -781,7 +781,21 @@ func claudeResetBalances(_ query: NeutralAXQuery) -> (weekly: Int, fable: Int)? 
             guard query.nodes[i].role == "AXStaticText", text.range(of: "^[0-9]+ available$", options: .regularExpression) != nil else { return nil }
             return Int(text.components(separatedBy: " ")[0])
         }
-        guard totals.count == 1, let total = totals.first, total <= 999 else { return nil }
+        // Newer Settings uses an explicit empty state instead of "0 available".
+        // Ignore nearby billing and subscription text. Require the same section
+        // as the heading and still reconcile any inventory below.
+        let empty = children.filter { i in
+            query.nodes[i].role == "AXStaticText" && neutralNodeText(query.nodes[i]) == "No resets right now"
+        }
+        let total: Int
+        if !empty.isEmpty {
+            guard empty.count == 1, totals.isEmpty, let section = query.parents[heading],
+                  section != index, query.isDescendant(empty[0], of: section) else { return nil }
+            total = 0
+        } else {
+            guard totals.count == 1, let count = totals.first, count <= 999 else { return nil }
+            total = count
+        }
         var counts: [String: Int] = [:]
         for i in children where query.nodes[i].role == "AXGroup" {
             let text = neutralNodeText(query.nodes[i])
@@ -1469,6 +1483,11 @@ func runProviderAction(_ action: String, requested: String?) {
                 selectorFixtureNode(id, parentId: parent, role: role, text: text, frame: frame, hidden: id == "settings" && fixture["hidden"] == "true", depth: depth)
             }
             var nodes = [node("root", nil, "AXWindow", "", 0), node("settings", "root", "AXGroup", fixture["owner"] ?? "Settings", 1), node("usage", "settings", "AXHeading", "Your usage", 2), node("limit", "settings", "AXHeading", "Limit resets", 2), node("total", "settings", "AXStaticText", (fixture["total"] ?? "3") + " available", 2)]
+            if let empty = fixture["empty"] {
+                nodes.removeLast(2)
+                nodes += [node("section","settings","AXGroup","",2), node("limit","section","AXHeading","Limit resets",3),
+                          node("body","section","AXGroup","",3), node("empty",fixture["outside"] == "true" ? "settings" : "body","AXStaticText",empty,4)]
+            }
             for type in ["Weekly", "Fable"] {
                 let label = fixture[type] ?? (type == "Weekly" ? "Weekly reset · 2" : "Fable reset")
                 if label.isEmpty { continue }

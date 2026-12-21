@@ -476,6 +476,30 @@ describe("Claude native selector policy", () => {
 });
 
 describe("Claude reset balances", () => {
+  it("accepts the empty message scoped to Limit resets", () => {
+    const empty = {
+      kind: "resets",
+      Weekly: "",
+      Fable: "",
+      empty: "No resets right now",
+    };
+    expect(fixture(empty).providerState).toMatchObject({
+      weeklyResetsAvailable: 0,
+      fableResetsAvailable: 0,
+    });
+    for (const conflict of [
+      { outside: "true" },
+      { duplicate: "true" },
+      { hidden: "true" },
+      { owner: "Transcript" },
+      { Weekly: "Weekly reset" },
+      { empty: "Not available" },
+    ]) {
+      expect(
+        fixture({ ...empty, ...conflict }).providerState.weeklyResetsAvailable,
+      ).toBeUndefined();
+    }
+  });
   it("distinguishes weekly and Fable counts", () => {
     expect(fixture({ kind: "resets" }).providerState).toMatchObject({
       weeklyResetsAvailable: 2,
