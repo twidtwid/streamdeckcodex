@@ -2,10 +2,11 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## 0.3.0-beta.5 — 2026-12-20
 
-- Rename the plugin and Stream Deck category to DeckMeter. Retain existing profile names, action IDs, helper path and usage agent label.
-- Refresh the Marketplace and social artwork with live key designs for Claude, Codex and Antigravity.
+- Stream Deck Codex is now DeckMeter. Existing profiles, action IDs and the Accessibility helper keep their identifiers.
+- Link to [deckmeter.dev](https://deckmeter.dev) for [support](https://deckmeter.dev/support.html) and [privacy](https://deckmeter.dev/privacy.html).
+- Refresh the Marketplace gallery and social preview with the Claude, Codex and Antigravity key layouts.
 
 ## 0.3.0-beta.4 — 2026-12-20
 

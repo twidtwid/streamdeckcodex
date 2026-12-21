@@ -12,17 +12,16 @@ DeckMeter was formerly Stream Deck Codex. Existing profiles, action IDs and
 the Accessibility helper keep their original identifiers. The downloadable
 files still use `streamdeckcodex`.
 
-**Free and open source on GitHub.** The planned Elgato Marketplace edition
-offers a signed one-click install for **$4.20**. You can also download the
-[free three-provider preview](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.0-beta.4)
-under the previous name.
+[**Download DeckMeter v0.3.0-beta.5**](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.0-beta.5)
+for macOS 13 or later. The free, open-source installer includes a Developer ID-signed
+helper for Apple Silicon and Intel. No Marketplace account is required.
 
 [Website](https://deckmeter.dev) · [Support](https://deckmeter.dev/support.html) · [Privacy](https://deckmeter.dev/privacy.html)
 
 [Download stable v0.2.5 for Codex](https://github.com/twidtwid/deckmeter/releases/tag/v0.2.5) ·
 [Install](#install-from-github) · [Find your device profile](#included-codex-profiles)
 
-> **v0.3.0-beta.4 preview** supports Claude Code Desktop, Codex and Antigravity.
+> **v0.3.0-beta.5 preview** supports Claude Code Desktop, Codex and Antigravity.
 > [Set up macOS 26, Accessibility and the optional usage helper](docs/macos-26.md).
 > **GitHub release users never need to sign anything.** Physical Mini and Plus
 > acceptance for this preview is still pending.
@@ -115,8 +114,7 @@ Requirements:
 - Stream Deck, Stream Deck Mini, Stream Deck Neo, Stream Deck XL, or Stream
   Deck +; dials require Stream Deck +
 
-1. Choose a [release](https://github.com/twidtwid/deckmeter/releases).
-   Stable v0.2.5 includes Codex profiles. Claude and Antigravity require a preview build.
+1. Open the [DeckMeter beta.5 release](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.0-beta.5).
 2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from that release.
 3. Double-click the downloaded file and approve installation in Stream Deck.
 4. Select a Codex chat, choose a Claude Code session, or open an Antigravity conversation. Pick the matching actions in Stream Deck.
