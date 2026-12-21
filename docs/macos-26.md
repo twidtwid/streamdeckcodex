@@ -2,6 +2,10 @@
 
 Formerly Stream Deck Codex. The plugin directory, LaunchAgent label and helper path stay the same after the name change.
 
+See [DeckMeter support](https://deckmeter.dev/support.html) for help with
+installation. The [privacy policy](https://deckmeter.dev/privacy.html) describes
+how DeckMeter handles local data.
+
 ## Accessibility
 
 **Installing the GitHub Release? Double-click the .streamDeckPlugin. You never

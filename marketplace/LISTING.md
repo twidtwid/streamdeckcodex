@@ -41,10 +41,11 @@ DeckMeter is independent of Anthropic, OpenAI, Google, Elgato and Corsair.
 
 ## Additional links
 
-- **Project:** https://github.com/twidtwid/streamdeckcodex
-- **Support:** https://github.com/twidtwid/streamdeckcodex/issues
-- **Setup guide:** https://github.com/twidtwid/streamdeckcodex#install-from-github
-- **Privacy:** https://github.com/twidtwid/streamdeckcodex#privacy-and-security
+- **Website:** https://deckmeter.dev
+- **Source:** https://github.com/twidtwid/deckmeter
+- **Support:** https://deckmeter.dev/support.html
+- **Setup guide:** https://github.com/twidtwid/deckmeter#install-from-github
+- **Privacy:** https://deckmeter.dev/privacy.html
 
 ## Media
 

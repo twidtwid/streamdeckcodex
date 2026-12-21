@@ -1,6 +1,6 @@
 # DeckMeter
 
-[![CI](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/streamdeckcodex/actions/workflows/ci.yml)
+[![CI](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Claude, Codex and Antigravity on Stream Deck for macOS.** See how much
@@ -14,10 +14,12 @@ files still use `streamdeckcodex`.
 
 **Free and open source on GitHub.** The planned Elgato Marketplace edition
 offers a signed one-click install for **$4.20**. You can also download the
-[free three-provider preview](https://github.com/twidtwid/streamdeckcodex/releases/tag/v0.3.0-beta.4)
+[free three-provider preview](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.0-beta.4)
 under the previous name.
 
-[Download stable v0.2.5 for Codex](https://github.com/twidtwid/streamdeckcodex/releases/tag/v0.2.5) ·
+[Website](https://deckmeter.dev) · [Support](https://deckmeter.dev/support.html) · [Privacy](https://deckmeter.dev/privacy.html)
+
+[Download stable v0.2.5 for Codex](https://github.com/twidtwid/deckmeter/releases/tag/v0.2.5) ·
 [Install](#install-from-github) · [Find your device profile](#included-codex-profiles)
 
 > **v0.3.0-beta.4 preview** supports Claude Code Desktop, Codex and Antigravity.
@@ -113,7 +115,7 @@ Requirements:
 - Stream Deck, Stream Deck Mini, Stream Deck Neo, Stream Deck XL, or Stream
   Deck +; dials require Stream Deck +
 
-1. Choose a [release](https://github.com/twidtwid/streamdeckcodex/releases).
+1. Choose a [release](https://github.com/twidtwid/deckmeter/releases).
    Stable v0.2.5 includes Codex profiles. Claude and Antigravity require a preview build.
 2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from that release.
 3. Double-click the downloaded file and approve installation in Stream Deck.
@@ -187,7 +189,7 @@ on them. Hold PTT while speaking and release the key to stop.
 
 Please include the exact Stream Deck model, macOS version, Stream Deck version,
 Codex version, and the failing action when
-[reporting a beta issue](https://github.com/twidtwid/streamdeckcodex/issues/new?template=bug_report.yml).
+[reporting a beta issue](https://github.com/twidtwid/deckmeter/issues/new?template=bug_report.yml).
 
 ## What it does
 
@@ -386,7 +388,7 @@ can help preserve Accessibility across recompiles. Release users skip this step.
 ### Reporting a bug
 
 Use the [bug report
-template](https://github.com/twidtwid/streamdeckcodex/issues/new?template=bug_report.yml).
+template](https://github.com/twidtwid/deckmeter/issues/new?template=bug_report.yml).
 Do not attach Codex transcripts, rollout files, credentials, or private paths.
 Include the plugin build SHA printed by `npm run doctor -- --json`.
 
@@ -418,12 +420,17 @@ Node 24, so verify on Node 24 before a release even when a newer Node is on
 your PATH.
 
 ```sh
-git clone https://github.com/twidtwid/streamdeckcodex.git
-cd streamdeckcodex
+git clone https://github.com/twidtwid/deckmeter.git
+cd deckmeter
 npm ci
 npm run check
 npm run link
 ```
+
+Already linked Stream Deck to an existing clone? Keep the folder in place
+so the plugin link and Accessibility helper path stay valid. For an HTTPS
+checkout, run `git remote set-url origin https://github.com/twidtwid/deckmeter.git`
+inside that folder. For SSH, use `git@github.com:twidtwid/deckmeter.git`.
 
 Useful commands:
 

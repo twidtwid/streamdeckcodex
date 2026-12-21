@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: DeckMeter support
+    url: https://deckmeter.dev/support.html
+    about: Get help with setup and troubleshooting.
   - name: Security vulnerability
-    url: https://github.com/twidtwid/streamdeckcodex/security/advisories/new
+    url: https://github.com/twidtwid/deckmeter/security/advisories/new
     about: Report security-sensitive problems privately.
