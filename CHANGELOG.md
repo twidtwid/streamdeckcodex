@@ -2,10 +2,14 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## 0.3.0-beta.4 — 2026-12-20
 
-- Add an optional macOS LaunchAgent for weekly Codex usage when the app server cannot read preferences from Stream Deck.
-- Support signing the native accessibility helper with a local identity during builds.
+- Build the native helper for Apple Silicon and Intel with the macOS 13 deployment target declared by the plugin.
+- Refresh Lucide icons and dependencies and clarify which profiles fit each device (#74).
+- Recognize ChatGPT Codex conversations on `/c/` routes. Recover usage, context and permission controls and try the next Codex binary if the first fails (#75, #76).
+- Add an optional per-user LaunchAgent for Codex usage on macOS 26 and support stable signing of the Accessibility helper (#77). Release users never need to sign anything.
+- Keep the Claude quota countdown visible on recent readings. Cycle through allowance, weekly credits and Fable credits, including zero balances. Read context and use the Remote Control permission submenu (#78).
+- Match the three permission keys and add a consistent provider stripe across quota, context and permissions. Claude uses peach, Codex cyan and Antigravity violet (#79).
 
 ## 0.3.0-beta.3 — 2026-11-14
 

@@ -1,5 +1,7 @@
 # Claude Code Desktop integration research
 
+> Historical test record. For current setup, targeting and permission modes, see [macOS runtime and controls](macos-26.md).
+
 Reviewed 2026-09-05. Baseline: plugin v0.2.4; installed Claude Desktop
 1.46388.4 on macOS. This document distinguishes source inspection, synthetic
 tests, and live acceptance. A passing fixture is not evidence of hardware acceptance.
@@ -309,7 +311,7 @@ event acceptance; physical hardware acceptance is a separate check.
 
 ## November 15 expanded Desktop controls
 
-The [Sagan live audit](sagan-control-audit-2026-11-14.md) supersedes the September unsupported-command matrix above. Dedicated Local, genuine SSH, and classic Cloud QA sessions were inspected and exercised separately.
+The [live audit](control-audit-2026-11-14.md) supersedes the September unsupported-command matrix above. Dedicated Local, genuine SSH, and classic Cloud QA sessions were inspected and exercised separately.
 
 - New Local/SSH drafts: installed Cmd-Shift-N shortcut (new session with current settings), exact visible environment preset plus account/folder/SSH identity, then verify the new draft and preserve existing text. Workflows use the same verified destination and never send automatically.
 - Send: current composer-owned Send control, verify emptied composer and sent text in the same session. Compact: exact empty composer, `/compact`, then explicit compaction result.

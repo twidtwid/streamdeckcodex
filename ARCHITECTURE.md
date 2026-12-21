@@ -1,5 +1,7 @@
 # Architecture
 
+See [macOS runtime and controls](docs/macos-26.md) for the optional usage agent, Accessibility boundaries and current desktop targeting.
+
 Stream Deck Codex Companion is a local macOS plugin with three runtime layers:
 
 1. The TypeScript plugin registers Stream Deck actions, maintains a read-only

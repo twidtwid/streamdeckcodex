@@ -1,5 +1,11 @@
 # Release acceptance
 
+For the [macOS preview](docs/macos-26.md), also verify the installed helper signature,
+Accessibility after restart, usage snapshot freshness and all nine provider keys.
+Check Claude credit views including zero, the countdown after switching apps and the
+Remote Control submenu. Check Codex context in a Codex conversation and refusal
+in an ordinary Chat tab. Record any hardware or surfaces left untested.
+
 This is the release gate for the connected Stream Deck Plus profile. A source
 pass is necessary but not sufficient: release also requires exact installed
 profile parity and evidence from all seven pages in the live Stream Deck editor.

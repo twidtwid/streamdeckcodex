@@ -9,14 +9,12 @@ workflows, approvals, usage, and context. Stream Deck + adds four live dials.
 [Download stable v0.2.5 for Codex](https://github.com/twidtwid/streamdeckcodex/releases/tag/v0.2.5) ·
 [Install](#install-from-github) · [Find your device profile](#included-codex-profiles)
 
-> **v0.3.0-beta.3 development preview** adds Claude Code Desktop support.
-> This branch targets Claude Desktop 5.11492.5, Codex/ChatGPT 26.1111.21308,
-> and Stream Deck SDK 3.0.7. Physical Mini and Plus testing is pending for this build.
-> See the [research and capability matrix](docs/claude-integration-research.md).
-> See the [November compatibility record](docs/desktop-compatibility-2026-11.md) and
-> [complete sagan control audit](docs/sagan-control-audit-2026-11-14.md).
+> **v0.3.0-beta.4 preview** supports Claude Code Desktop, Codex and Antigravity.
+> [Set up macOS 26, Accessibility and the optional usage helper](docs/macos-26.md).
+> **GitHub release users never need to sign anything.** Physical Mini and Plus
+> acceptance for this preview is still pending.
 >
-> Every action offers **Codex**, **Claude Code**, or **Follow active app**.
+> Shared actions offer **Codex**, **Claude Code**, or **Follow active app**.
 > Missing settings preserve Codex behavior. Opt-in `streamdeckai-*` profiles follow
 > the foreground supported app and label each control; `streamdeckcodex-*` profiles
 > retain their original bindings. Import shared profiles explicitly.
@@ -27,9 +25,9 @@ workflows, approvals, usage, and context. Stream Deck + adds four live dials.
 > missing readings show **NO DATA**, and old observations show **STALE**.
 > No hooks, API keys, credential extraction, or companion daemon are required.
 >
-> On Codex/ChatGPT 26.1111, controls currently require one unambiguous chat window.
-> Multiple windows/split views or missing startup activity history show unavailable.
-> See the November QA record for the exact targeting limits.
+> Select a **Codex** conversation in ChatGPT. An ordinary Chat tab cannot
+> supply Codex context. See the [November test record](docs/control-audit-2026-11-14.md)
+> for the original coverage matrix below.
 
 | Claude capability                                    | Local       | SSH         | Cloud       |
 | ---------------------------------------------------- | ----------- | ----------- | ----------- |
@@ -40,7 +38,7 @@ workflows, approvals, usage, and context. Stream Deck + adds four live dials.
 | New chat / workflow drafts in current workspace      | Verified    | Verified    | Verified    |
 | Approval buttons / session navigation / New Project  | Unavailable | Unavailable | Unavailable |
 
-Local, genuine SSH, and classic Cloud were qualified separately on sagan.
+Local, genuine SSH, and classic Cloud were qualified separately.
 Cloud workflow creation requires its visible Environment card and a single
 repository so the destination can be verified. The new draft uses the branch
 selected in Claude’s new-session composer and remains unsent for review.
@@ -52,10 +50,10 @@ that behavior, and Claude Left reads its visible plan quota. Other Project
 controls remain unavailable. Project model changes
 verify the same project/window and unchanged draft before and after selection.
 
-Permission cycling includes every offered mode, including Bypass. Selecting Bypass
-also confirms Claude's workspace-specific first-use dialog. Plan restores the last
-observed non-Plan mode, including Bypass; without history it uses Claude's marked
-Default, or Manual if no default is exposed. Current effort menus offer Low, Medium,
+In Claude Remote Control, press Permissions to open **Add → Permission mode**.
+The desktop modes are **Auto**, **Manual**, **Accept edits** and **Plan**.
+The plugin checks the offered modes before switching. Other pickers can offer
+Bypass, which can require workspace confirmation. Current effort menus offer Low, Medium,
 High, Extra and Max. Ultracode is now an independent toggle, preserved by effort
 changes; older six-level sliders remain supported. Fast requires the actual offered
 toggle and a verified state change; it never substitutes a different model.
@@ -63,13 +61,13 @@ toggle and a verified state change; it never substitutes a different model.
 Use **Codex Left**, **Claude Left**, **Codex Context**, and **Claude Context** for
 fixed-provider keys. Codex Left toggles capacity/reset credits on press; Codex
 Context toggles percentage/token counts. Claude Left cycles allowance, weekly reset credits, and Fable reset credits.
-Reset counts refresh from Claude Settings → Usage while visible and stay marked
-CACHED afterward, including after plugin restarts. The cache is scoped to the signed-in account. OPEN USAGE means no balance has been observed yet. Claude
-Context refreshes its exposed reading on press. Each
-uses one readable heading and a provider color. Claude
-quota reads the actual period and bucket exposed by Code; it does not imply an
-account-wide percentage. Last readings remain visible in the background with
-**CACHED** on Claude keys. An observed removal of a quota clears its old value.
+Open **Settings → Usage** to refresh exact reset counts. Viewing them never
+spends a credit. Previously observed balances are account-specific and marked
+**CACHED**. Without counts you may see **OPEN USAGE** or a cached **Resets
+available** hint. Recent quota readings keep their reset countdown when you
+switch apps. A missing quota on a successful read clears its old value.
+Press Claude Context to refresh the visible reading.
+
 Codex retains the last known context for the exact chat and marks old readings CACHED.
 If the account refresh fails, Codex Left shows **CACHED** for up to one hour
 after the last reading and **STALE** afterward. Health reports the refresh error.
@@ -109,13 +107,13 @@ Requirements:
 2. Download `com.todd.streamdeckcodex.streamDeckPlugin` from that release.
 3. Double-click the downloaded file and approve installation in Stream Deck.
 4. Open Codex and select a chat, or select an existing Claude Code session and choose Claude Code in the action inspector.
-5. In **System Settings → Privacy & Security → Accessibility**, grant
-   access to **Elgato Stream Deck** and, when listed, its
-   **trampoline_handler** helper. Stream Deck 7.5 launches plugin processes
-   through that helper, so macOS may require both entries.
+5. In **System Settings → Privacy & Security → Accessibility**, enable
+   **Stream Deck**, **trampoline_handler** if listed, and the
+   [installed codex-ui-control helper](docs/macos-26.md#accessibility).
+   Quit and reopen Stream Deck if the change does not take effect.
 
-No API key, account token, background service, or separate Codex CLI
-installation is required.
+**No signing, developer certificate, or source build is required.** If Codex
+Left stays cached on macOS 26, see [optional usage agent](#optional-macos-usage-agent).
 
 ### Included Codex profiles
 
@@ -225,6 +223,18 @@ composer through macOS Accessibility, and report success only once that menu
 shows the chosen preset. Antigravity does not need to be in front. The keys
 show **NOT OPEN** while Antigravity is closed.
 
+### Build a 3×3 layout
+
+Use this arrangement on a nine-key grid. Pick the provider in the inspector
+for each Permissions key. The stripe identifies the provider even when a mode
+changes. The shared shield and mode label carry permission state.
+
+| Row         | Claude · peach       | Codex · cyan        | Antigravity · violet    |
+| ----------- | -------------------- | ------------------- | ----------------------- |
+| Quota       | Claude Left          | Codex Left          | Antigravity Left        |
+| Context     | Claude Context       | Codex Context       | Antigravity Context     |
+| Permissions | Permissions · Claude | Permissions · Codex | Antigravity Permissions |
+
 ### Live status colors
 
 | State                       | Color     |
@@ -250,10 +260,9 @@ command accidentally.
 
 ## macOS Accessibility
 
-Commands that operate Codex's visible UI need Accessibility permission for the
-Stream Deck App and, on Stream Deck versions that use it to launch plugins, the
-listed `trampoline_handler` helper. The native helper has a fixed allow-list;
-it cannot execute an arbitrary shell command.
+Enable the [installed helper](docs/macos-26.md#accessibility) for controls
+that read or operate the visible desktop UI. The native helper accepts only
+a fixed set of commands.
 
 Plan, FAST, Model, Reasoning, and Permissions reread the visible Codex control
 before reporting success. If Codex changes focus, contains a draft where that
@@ -338,9 +347,9 @@ recognizes the device, then include its exact model in a beta bug report.
 
 ### Usage or Context shows no data
 
-Usage needs a working signed-in Codex App session. Context needs a recent token
-snapshot from the focused chat. Both display no data rather than borrowing a
-value from another chat. Run:
+Select a Codex conversation in ChatGPT or bring the Claude Code tab forward.
+Check the [targeting guide](docs/macos-26.md#desktop-targeting) if the key stays
+blank. From a source checkout you can also run the diagnostic command.
 
 ```sh
 npm run doctor
@@ -353,40 +362,15 @@ the machine-readable form.
 
 ### Optional macOS usage agent
 
-When the Codex CLI works in Terminal but account usage stays cached in Stream
-Deck, run this from a stable source checkout after `npm ci` and `npm run build`.
-Use the default Codex home and a signed-in Codex app or the Homebrew CLI.
-
-```sh
-job=com.todd.streamdeckcodex.usage-helper
-plist="$HOME/Library/LaunchAgents/$job.plist"
-mkdir -p "$HOME/Library/LaunchAgents"
-node scripts/usage-agent.mjs | plutil -convert xml1 -o "$plist" -- -
-launchctl bootstrap "gui/$(id -u)" "$plist"
-launchctl print "gui/$(id -u)/$job"
-```
-
-The job runs at load and every 60 seconds in the user session. It reads
-`account/rateLimits/read` and atomically publishes only numeric usage fields,
-timestamps and source labels to `~/.cache/streamdeckcodex/codex-usage.json`
-(mode 0600). The plugin skips the usage subprocess while the file is under
-five minutes old. If a refresh fails, the last good file remains until
-the direct RPC and cached fallback take over. A custom `CODEX_HOME` bypasses
-this shared file. After switching accounts, remove the old snapshot and
-restart the job. The plist contains absolute paths. Regenerate it after
-moving the checkout or changing the Node installation.
-
-To uninstall, run `launchctl bootout "gui/$(id -u)/$job"` in the same shell,
-then move the plist and cached JSON to Trash.
+On some macOS 26 systems, the Codex CLI works in Terminal but fails inside
+Stream Deck. [Install, verify or remove the per-user LaunchAgent](docs/macos-26.md#codex-usage-on-macos-26)
+to refresh usage outside Stream Deck once a minute.
 
 ### Signing local builds
 
-Set `STREAMDECKCODEX_CODESIGN_IDENTITY` to an available Developer ID Application
-or Apple Development signing identity before `npm run build`. The build signs
-and verifies `bin/codex-ui-control` with a stable identifier. Choose the
-same identity on subsequent builds. Leave the variable unset for the default
-local build. Signing does not grant Accessibility. If needed, enable the
-new helper once in System Settings → Privacy & Security → Accessibility.
+**Contributors only.** Source builds work with default ad-hoc signing.
+An optional [stable local signing identity](docs/macos-26.md#local-rebuilds)
+can help preserve Accessibility across recompiles. Release users skip this step.
 
 ### Reporting a bug
 
@@ -445,14 +429,15 @@ Run a single test file with `npx vitest run test/<name>.test.ts`.
 
 ### Environment variables
 
-| Variable                     | Read by        | Effect                                                          |
-| ---------------------------- | -------------- | --------------------------------------------------------------- |
-| `CODEX_HOME`                 | plugin, doctor | Codex home directory (default `~/.codex`)                       |
-| `CODEX_SQLITE_HOME`          | plugin, doctor | Directory or file for `state_5.sqlite`; overrides `config.toml` |
-| `CODEX_UI_CONTROL`           | plugin, doctor | Path to the native helper (default `bin/codex-ui-control`)      |
-| `STREAMDECK_CODEX_BIN`       | plugin, doctor | Codex CLI used for the local app-server usage read              |
-| `STREAMDECK_PTT_MAX_HOLD_MS` | push-to-talk   | Maximum hold before dictation stops (default 60000)             |
-| `STREAMDECK_CODEX_ROOT`      | doctor         | Repository root the doctor reports against                      |
+| Variable                            | Read by        | Effect                                                          |
+| ----------------------------------- | -------------- | --------------------------------------------------------------- |
+| `CODEX_HOME`                        | plugin, doctor | Codex home directory (default `~/.codex`)                       |
+| `CODEX_SQLITE_HOME`                 | plugin, doctor | Directory or file for `state_5.sqlite`; overrides `config.toml` |
+| `CODEX_UI_CONTROL`                  | plugin, doctor | Path to the native helper (default `bin/codex-ui-control`)      |
+| `STREAMDECKCODEX_CODESIGN_IDENTITY` | source build   | Optional local signing identity for contributors                |
+| `STREAMDECK_CODEX_BIN`              | plugin, doctor | Codex CLI used for the local app-server usage read              |
+| `STREAMDECK_PTT_MAX_HOLD_MS`        | push-to-talk   | Maximum hold before dictation stops (default 60000)             |
+| `STREAMDECK_CODEX_ROOT`             | doctor         | Repository root the doctor reports against                      |
 
 The plugin sets `STREAMDECK_PTT_TARGET_RUNNER` and
 `STREAMDECK_PTT_WITNESS_TOKEN` for its own push-to-talk guard; they are not
@@ -478,8 +463,9 @@ creation, documentation checks, and a read-only doctor report. Connected
 mutations remain separate and must be run explicitly with
 `npm run release:verify:connected` only after the visible composer is empty.
 
-Pushing a `v*` tag runs `release:bundle` in GitHub Actions and publishes the
-release. It contains:
+Pushing a `v*` tag runs `release:bundle` in GitHub Actions and creates a
+**draft**. Follow the [maintainer signing checklist](docs/macos-26.md#release-packaging)
+before publishing the existing draft. Check for these assets and notes.
 
 - `com.todd.streamdeckcodex.streamDeckPlugin`
 - `streamdeckcodex-stream-deck.streamDeckProfile`
@@ -487,6 +473,7 @@ release. It contains:
 - `streamdeckcodex-neo.streamDeckProfile`
 - `streamdeckcodex-xl.streamDeckProfile`
 - `streamdeckcodex-plus.streamDeckProfile`
+- The five corresponding `streamdeckai-*` shared profiles
 - `SHA256SUMS.txt`
 - release notes naming supported macOS, Stream Deck, and Codex versions
 
@@ -512,8 +499,3 @@ The current requirement-by-requirement release audit is in
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Code of Conduct](CODE_OF_CONDUCT.md) first.
-
-When Claude has no observed exact reset count, a current account-matched local
-status can show **Resets available**. This is a cached yes/no hint, not a weekly or
-Fable count. Expired or mismatched status remains unknown. No Settings navigation
-is needed for this fallback.

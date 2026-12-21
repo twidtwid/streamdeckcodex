@@ -17,7 +17,7 @@ const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
 };
 const manifest = JSON.parse(
   readFileSync("com.todd.streamdeckcodex.sdPlugin/manifest.json", "utf8"),
-) as { Version: string };
+) as { Version: string; OS: { Platform: string; MinimumVersion: string }[] };
 const temporaryRoots: string[] = [];
 
 // Every generator that `generated:check` covers, enumerated directly so the
@@ -50,6 +50,22 @@ describe("non-repeating check pipeline", () => {
     );
     expect(match).not.toBeNull();
     expect(manifest.Version).toBe(`${match![1]}.${match![2] ?? "0"}`);
+  });
+
+  it("ships a helper compatible with the manifest minimum on both Mac architectures", () => {
+    const minimum = manifest.OS.find(
+      (os) => os.Platform === "mac",
+    )!.MinimumVersion;
+    const helper = "com.todd.streamdeckcodex.sdPlugin/bin/codex-ui-control";
+    for (const arch of ["arm64", "x86_64"]) {
+      const result = spawnSync("otool", ["-arch", arch, "-l", helper], {
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      const minOS = result.stdout.match(/\bminos\s+([\d.]+)/)?.[1];
+      expect(minOS, arch).toBeDefined();
+      expect(Number(minOS), arch).toBe(Number(minimum));
+    }
   });
 
   it("builds the native helper exactly once per check", () => {

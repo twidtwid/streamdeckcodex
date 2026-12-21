@@ -48,12 +48,12 @@ jobs:
           CLANG_MODULE_CACHE_PATH: ${{ github.workspace }}/.cache/clang-modules
         run: npm run release:bundle
 
-      - name: Publish GitHub release
+      - name: Stage draft for signed helper verification
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
-          flags=(--verify-tag --generate-notes)
+          flags=(--verify-tag --generate-notes --draft)
           if [[ "$tag" == *-* ]]; then
             flags+=(--prerelease)
           fi
