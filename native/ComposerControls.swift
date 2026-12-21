@@ -502,6 +502,11 @@ let approvalModes = ["ask", "approve", "yolo", "custom"]
 
 func approvalMode(from value: String) -> String? {
     let text = normalized(value)
+    // Current Work defaults and the automatic-review profile are configured
+    // policies. Neither proves that the standard "Approve for me" mode is active.
+    if text.contains("useworksettings") || text.contains("changepermissions,automaticreviewenabled") {
+        return "custom"
+    }
     if text.contains("approveforme") { return "approve" }
     if text.contains("askforapproval") { return "ask" }
     if text.contains("fullaccess") || text.contains("yolo") { return "yolo" }
@@ -579,6 +584,7 @@ struct ComposerObservation {
     let pending: Bool
     let pendingTitle: String?
     let approvalMode: String?
+    var contextUsedPercent: Double? = nil
 }
 
 struct NeutralComposerSnapshot {
@@ -593,12 +599,8 @@ func evaluateComposerSnapshot(_ snapshot: NeutralComposerSnapshot) -> ComposerOb
     if codexApprovalCard(in: query) != nil {
         return ComposerObservation(pending: true, pendingTitle: "Approval required", approvalMode: nil)
     }
-    let composers = query.nodes.filter {
-        $0.role == (kAXTextAreaRole as String)
-            && $0.enabled
-            && ($0.elementFrame.map { $0.width >= 240 && $0.height >= 36 && !$0.isEmpty } ?? false)
-    }
-    guard composers.count == 1, let composerFrame = composers[0].elementFrame else { return nil }
+    guard let composerIndex = uniqueComposerIndex(in: query),
+          let composerFrame = query.nodes[composerIndex].elementFrame else { return nil }
     let visibleStates = query.nodes.compactMap { node -> (NeutralAXNode, CGRect)? in
         let text = neutralNodeText(node)
         guard
@@ -658,29 +660,26 @@ func evaluateComposerSnapshot(_ snapshot: NeutralComposerSnapshot) -> ComposerOb
         }
         .first
     }.first?.0
-    let region = CGRect(
-        x: composerFrame.minX - 24,
-        y: composerFrame.minY - 24,
-        width: composerFrame.width + 48,
-        height: composerFrame.height + 112
-    )
-    let approval = query.nodes.indices.compactMap {
-        index -> String? in
-        let control = query.nodes[index]
-        guard
-            control.role == (kAXButtonRole as String) || control.role == (kAXPopUpButtonRole as String),
-            let controlFrame = control.elementFrame,
-            !controlFrame.isEmpty,
-            region.intersects(controlFrame)
-        else { return nil }
-        return approvalMode(
-            from: query.descendantText[index]
-        )
-    }.first
+    let region = composerControlRegion(composerFrame)
+    let approval = permissionControlIndex(composerIndex: composerIndex, query: query)
+        .flatMap { approvalMode(from: query.descendantText[$0]) }
+    // The Desktop context indicator is an aria-labelled image. Ignore chat
+    // text, duplicate meters and unrelated images outside the composer.
+    let meters = query.nodes.indices.compactMap { index -> Double? in
+        let node = query.nodes[index]
+        guard node.role == (kAXImageRole as String), query.ownerIsVisible(index),
+              let frame = node.elementFrame, region.intersects(frame) else { return nil }
+        let label = neutralNodeText(node)
+        guard label.range(of: #"^Context usage: [0-9]{1,3}%$"#, options: .regularExpression) != nil,
+              let used = Double(label.dropFirst("Context usage: ".count).dropLast()),
+              (0...100).contains(used) else { return nil }
+        return used
+    }
     return ComposerObservation(
         pending: !visibleStates.isEmpty || fallbackPending,
         pendingTitle: title,
-        approvalMode: approval
+        approvalMode: approval,
+        contextUsedPercent: meters.count == 1 ? meters.first : nil
     )
 }
 

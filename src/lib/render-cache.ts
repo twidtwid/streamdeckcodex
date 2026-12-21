@@ -105,3 +105,27 @@ export async function renderFeedback(
     .catch(() => undefined);
   return task;
 }
+
+/** Serialize the replay behind in-flight sends. A failed send stays invalid. */
+export async function replayRender(
+  action: KeyAction | DialAction,
+): Promise<void> {
+  const state = renders.get(action);
+  if (!state) return;
+  await serialize(state, async () => {
+    if ("setImage" in action && state.image !== undefined) {
+      const image = state.image;
+      delete state.image;
+      delete state.title;
+      await action.setImage(image);
+      state.image = image;
+      await action.setTitle("");
+      state.title = "";
+    } else if ("setFeedback" in action && state.feedback !== undefined) {
+      const payload = state.feedback;
+      delete state.feedback;
+      await action.setFeedback(JSON.parse(payload));
+      state.feedback = payload;
+    }
+  });
+}

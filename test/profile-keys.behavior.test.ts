@@ -10,9 +10,20 @@ import {
 } from "./helpers/profile-key-contract.js";
 
 const harness = vi.hoisted(() => {
-  const state = { approvalMode: "yolo" };
+  const state = {
+    approvalMode: "yolo",
+    reconnect: undefined as
+      undefined | ((ev: { device: { actions: unknown[] } }) => void),
+  };
   return {
     state,
+    devices: {
+      onDeviceDidConnect: (
+        handler: (ev: { device: { actions: unknown[] } }) => void,
+      ) => {
+        state.reconnect = handler;
+      },
+    },
     registrations: [] as unknown[],
     connect: vi.fn(async () => undefined),
     releaseSynthesizedKeysSync: vi.fn(() => true),
@@ -47,6 +58,7 @@ const harness = vi.hoisted(() => {
         value: { remainingPercent: 60 },
         observedAt: 1,
       })),
+      desktopThreadId: vi.fn<() => string | undefined>(() => "thread-1"),
       focusedThread: vi.fn<() => { id: string; cwd: string } | undefined>(
         () => ({
           id: "thread-1",
@@ -149,7 +161,7 @@ vi.mock("@elgato/streamdeck", () => ({
       registerAction: (handler: unknown) => harness.registrations.push(handler),
     },
     connect: harness.connect,
-    devices: [],
+    devices: harness.devices,
     logger: {
       error: vi.fn(),
       info: vi.fn(),
@@ -218,6 +230,7 @@ describe("executable 50-key profile contract", () => {
       harness.state.approvalMode = mode;
       return mode;
     });
+    harness.store.desktopThreadId.mockReturnValue("thread-1");
     harness.store.focusedThread.mockReturnValue({
       id: "thread-1",
       cwd: "/tmp/project",
@@ -272,6 +285,26 @@ describe("executable 50-key profile contract", () => {
     );
   });
 
+  it("replays the last bitmap on hardware reconnect without another willAppear", async () => {
+    await import("../src/plugin.js");
+    const key = new FakeStreamDeckAction({
+      label: "Static",
+      description: "KEY",
+      icon: "command",
+    });
+    await new KeycapAction().onWillAppear(keyDown(key) as never);
+    const image = key.calls.find((c) => c.method === "setImage")?.value;
+    expect(image).toBeDefined();
+    const event = { device: { actions: [key] } };
+    harness.state.reconnect?.(event);
+    await vi.waitFor(
+      () =>
+        expect(
+          key.calls.filter((c) => c.method === "setImage").map((c) => c.value),
+        ).toEqual([image, image]),
+      { timeout: 1500 },
+    );
+  });
   it("does not poll static keycaps but still renders them when they appear", async () => {
     const { refresh } = await import("../src/plugin.js");
     const keycap = harness.registrations.find(
@@ -696,8 +729,18 @@ describe("executable 50-key profile contract", () => {
     }
   });
 
+  it("reads and cycles a verified Desktop chat without a local thread row", async () => {
+    harness.store.focusedThread.mockReturnValue(undefined);
+    const key = new FakeStreamDeckAction({});
+    const action = new ApprovalModeAction();
+    await action.onWillAppear(keyDown(key) as never);
+    await action.onKeyDown(keyDown(key) as never);
+    expect(key.calls.map((c) => c.method)).toContain("showOk");
+    expect(key.calls.filter((c) => c.method === "setImage")).toHaveLength(2);
+  });
   it("renders Permissions NO CHAT without focus and ignores stale saved state", async () => {
     harness.store.focusedThread.mockReturnValue(undefined);
+    harness.store.desktopThreadId.mockReturnValue(undefined);
     const action = new FakeStreamDeckAction({ mode: "yolo" });
     await new ApprovalModeAction().onWillAppear(keyDown(action) as never);
     const image = action.calls.find(({ method }) => method === "setImage")
@@ -791,6 +834,7 @@ describe("executable 50-key profile contract", () => {
     "rejects $label with no focused task and does not dispatch",
     async (row) => {
       harness.store.focusedThread.mockReturnValue(undefined);
+      harness.store.desktopThreadId.mockReturnValue(undefined);
       const action = new FakeStreamDeckAction(row.settings);
       const handler = actionFor(row);
       await handler.onKeyDown(keyDown(action) as never);

@@ -4,6 +4,10 @@ import { join } from "node:path";
 
 const CODEX_THREAD_ID =
   "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const DESKTOP_ROUTE = new RegExp(
+  `^/(?:local/|c/(?:local-chatgpt%3A)?)(${CODEX_THREAD_ID})$`,
+  "i",
+);
 const DESKTOP_LOG_SCAN_CHUNK_BYTES = 1024 * 1024;
 const DESKTOP_LOG_SCAN_LIMIT_BYTES = 128 * 1024 * 1024;
 const DESKTOP_LOG_LINE_OVERLAP_BYTES = 8 * 1024;
@@ -22,9 +26,13 @@ export interface DesktopActivityWitness {
 }
 
 const desktopLogCursors = new Map<string, DesktopLogCursor>();
+const OWNER_SYNC =
+  "[electron-message-handler] IAB_LIFECYCLE received browser sidebar owner sync ";
+const HOST_ACTIVITY =
+  "[host-app-server-manager] thread_stream_view_activity_changed ";
 const hostActivityCache = new Map<
   string,
-  { size: number; modifiedAt: number; state: HostViewActivity | undefined }
+  { signature: string; events: string }
 >();
 
 interface HostViewActivity {
@@ -41,12 +49,7 @@ export function parseDesktopRoute(text: string): {
     malformed = false;
   let threadId: string | undefined;
   for (const line of text.split("\n")) {
-    if (
-      !line.includes(
-        "[electron-message-handler] IAB_LIFECYCLE received browser sidebar owner sync ",
-      )
-    )
-      continue;
+    if (!line.includes(OWNER_SYNC)) continue;
     observed = true;
     threadId = undefined;
     const fields = new Map<string, string>();
@@ -71,7 +74,7 @@ export function parseDesktopRoute(text: string): {
     owners.add(`${window}:${renderer}`);
     const id = fields
       .get("ownerRoutePath")
-      ?.match(new RegExp(`^/local/(${CODEX_THREAD_ID})$`, "i"))?.[1]
+      ?.match(DESKTOP_ROUTE)?.[1]
       ?.toLowerCase();
     const conversation = fields.get("conversationId");
     if (
@@ -98,18 +101,17 @@ export function parseHostViewActivity(
   const startup = lines
     .slice(0, 40)
     .find((line) => line.includes(" info Launching app "));
-  if (!startup || !text.endsWith("\n")) return undefined;
-  const launchedAt = Date.parse(startup.split(" ")[0]!);
+  if (!text.endsWith("\n")) return undefined;
+  // A renderer route is self-contained after UTC rotation. A retained stream
+  // needs the startup history to prove that it is the only active one.
+  const first = startup ?? lines.find((line) => line.includes(OWNER_SYNC));
+  if (!first) return undefined;
+  const launchedAt = Date.parse(first.split(" ")[0]!);
   if (!Number.isFinite(launchedAt)) return undefined;
   const active = new Set<string>();
   let observed = false;
   for (const line of lines) {
-    if (
-      !line.includes(
-        "[host-app-server-manager] thread_stream_view_activity_changed ",
-      ) ||
-      line.includes("rendererWindow")
-    )
+    if (!line.includes(HOST_ACTIVITY) || line.includes("rendererWindow"))
       continue;
     observed = true;
     const id = line
@@ -133,19 +135,30 @@ export function parseHostViewActivity(
   return { launchedAt, ...(threadId ? { threadId } : {}) };
 }
 
+// Keep only evidence, never multi-megabyte diagnostic text. Each daily
+// fragment invalidates independently when appended, replaced or truncated.
 function hostActivityInLog(
   path: string,
-  modifiedAt: number,
-): HostViewActivity | undefined {
-  if (!/-\d+-t0-i1-\d{6}-0\.log$/.test(path)) return undefined;
-  const size = statSync(path).size;
-  if (size > 16 * 1024 * 1024) return undefined;
+  signature: string,
+  size: number,
+): string | undefined {
+  if (size === 0) return "";
   const cached = hostActivityCache.get(path);
-  if (cached?.size === size && cached.modifiedAt === modifiedAt)
-    return cached.state;
-  const state = parseHostViewActivity(readLogRange(path, 0, size));
-  hostActivityCache.set(path, { size, modifiedAt, state });
-  return state;
+  if (cached?.signature === signature) return cached.events;
+  const text = readLogRange(path, 0, size);
+  if (!text.endsWith("\n")) return undefined;
+  const events = text
+    .split("\n")
+    .filter(
+      (line, index) =>
+        (index < 40 && line.includes(" info Launching app ")) ||
+        line.includes(OWNER_SYNC) ||
+        line.includes(HOST_ACTIVITY),
+    )
+    .map((line) => line + "\n")
+    .join("");
+  hostActivityCache.set(path, { signature, events });
+  return events;
 }
 
 export function parseActiveDesktopThreadId(
@@ -204,7 +217,7 @@ function readLogRange(path: string, start: number, end: number): string {
     file = openSync(path, "r");
     const length = Math.max(0, end - start);
     const buffer = Buffer.alloc(length);
-    readSync(file, buffer, 0, length, start);
+    if (readSync(file, buffer, 0, length, start) !== length) return "";
     return buffer.toString("utf8");
   } catch {
     return "";
@@ -298,7 +311,13 @@ export function activeDesktopThreadId(
         .filter((name) => name.endsWith(".log"))
         .map((name) => {
           const path = join(directory, name);
-          return { path, modifiedAt: statSync(path).mtimeMs };
+          const { size, mtimeMs, ctimeMs, ino } = statSync(path);
+          return {
+            path,
+            size,
+            modifiedAt: mtimeMs,
+            signature: [ino, size, mtimeMs, ctimeMs].join(":"),
+          };
         });
     } catch {
       return [];
@@ -306,7 +325,7 @@ export function activeDesktopThreadId(
   });
   candidates.sort((left, right) => right.modifiedAt - left.modifiedAt);
   // A daily rollover keeps the process ID but creates a new log fragment.
-  // Reduce the complete startup + continuation history, never the newest file alone.
+  // Reduce retained fragments together, keeping sessions with reused PIDs separate.
   const groups = new Map<string, typeof candidates>();
   for (const candidate of candidates) {
     const key = candidate.path.match(
@@ -317,26 +336,22 @@ export function activeDesktopThreadId(
     group.push(candidate);
     groups.set(key, group);
   }
+  const currentPaths = new Set(candidates.map((candidate) => candidate.path));
+  for (const path of hostActivityCache.keys())
+    if (!currentPaths.has(path)) hostActivityCache.delete(path);
   const hostViews = [...groups.values()]
     .map((group) => {
       group.sort((a, b) => a.path.localeCompare(b.path));
-      if (group.length === 1)
-        return hostActivityInLog(group[0]!.path, group[0]!.modifiedAt);
-      try {
-        let bytes = 0;
-        let text = "";
-        for (const { path } of group) {
-          const size = statSync(path).size;
-          bytes += size;
-          if (bytes > 16 * 1024 * 1024) return undefined;
-          const chunk = readLogRange(path, 0, size);
-          if (!chunk.endsWith("\n")) return undefined;
-          text += chunk;
-        }
-        return parseHostViewActivity(text);
-      } catch {
-        return undefined;
+      let bytes = 0;
+      let events = "";
+      for (const { path, signature, size } of group) {
+        bytes += size;
+        if (bytes > 16 * 1024 * 1024) return undefined;
+        const fragment = hostActivityInLog(path, signature, size);
+        if (fragment === undefined) return undefined;
+        events += fragment;
       }
+      return parseHostViewActivity(events);
     })
     .filter((state): state is HostViewActivity => !!state)
     .sort((a, b) => b.launchedAt - a.launchedAt);

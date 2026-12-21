@@ -255,6 +255,7 @@ do {
                 model: nil,
                 effort: nil,
                 approvalMode: observation.approvalMode,
+                contextUsedPercent: observation.contextUsedPercent,
                 pendingInput: observation.pending,
                 draftEmpty: composerCandidates(in: transaction.snapshot).first.map {
                     composerDraft($0).isEmpty

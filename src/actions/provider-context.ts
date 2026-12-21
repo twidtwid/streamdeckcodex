@@ -31,11 +31,15 @@ export class CodexContextAction extends SingletonAction {
   private async draw(actionInstance: Action<{}>): Promise<void> {
     if (!actionInstance.isKey()) return;
     const mode = this.#mode.get(actionInstance.id) ?? "remaining";
+    const snapshot = codexStore.contextSnapshot();
     await renderKey(
       actionInstance,
       svgDataUrl(
-        contextKeySvg(codexStore.contextSnapshot(), mode, {
-          heading: mode === "exact" ? "CODEX TOKENS" : "CODEX CONTEXT",
+        contextKeySvg(snapshot, mode, {
+          heading:
+            mode === "exact" && snapshot?.maxTokens !== undefined
+              ? "CODEX TOKENS"
+              : "CODEX CONTEXT",
           accent: "#9CD5FE",
         }),
       ),

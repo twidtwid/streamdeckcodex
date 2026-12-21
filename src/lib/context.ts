@@ -118,6 +118,7 @@ export function compactTokenCount(value: number): string {
 }
 
 export function compactContext(snapshot: ContextSnapshot | undefined): string {
-  if (!snapshot) return "--";
+  if (snapshot?.usedTokens === undefined || snapshot.maxTokens === undefined)
+    return "--";
   return `${compactTokenCount(snapshot.usedTokens)}/${compactTokenCount(snapshot.maxTokens)}`;
 }

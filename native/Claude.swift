@@ -35,6 +35,7 @@ struct ProviderState: Codable {
     var weeklyResetsAvailable: Int? = nil
     var fableResetsAvailable: Int? = nil
     var contextUsedPercent: Double? = nil
+    var contextUsedTokens: Int? = nil
     var contextAvailability: String? = nil
     var readOnlyScope: String? = nil
     var sessions: [ProviderSessionInfo]? = nil
@@ -124,6 +125,7 @@ struct ClaudeMetadata {
     let title: String
     let environment: String
     var cwd: String? = nil
+    var cliSessionId: String? = nil
     var cloudWorkspace: String? = nil
 }
 // Desktop metadata includes prompt snapshots and can exceed 256 KiB. Bound
@@ -136,8 +138,8 @@ func claudeMetadataData(_ file: URL) -> Data? {
           data.count <= claudeMetadataByteLimit else { return nil }
     return data
 }
-func claudeMetadata() -> [ClaudeMetadata] {
-    let root = FileManager.default.homeDirectoryForCurrentUser
+func claudeMetadata(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [ClaudeMetadata] {
+    let root = home
         .appendingPathComponent("Library/Application Support/Claude/claude-code-sessions")
     let fm = FileManager.default
     var rows: [ClaudeMetadata] = []
@@ -162,11 +164,131 @@ func claudeMetadata() -> [ClaudeMetadata] {
                 else if record["isRemote"] as? Bool == true || record["cloudSessionId"] is String { environment = "cloud" }
                 else if let cwd = record["cwd"] as? String, cwd.hasPrefix("/"), record["cliSessionId"] is String { environment = "local" }
                 else { continue }
-                rows.append(ClaudeMetadata(id: id.lowercased(), aliases: aliases, title: String((record["title"] as? String ?? "Claude session").prefix(100)), environment: environment, cwd: record["cwd"] as? String))
+                rows.append(ClaudeMetadata(
+                    id: id.lowercased(), aliases: aliases,
+                    title: String((record["title"] as? String ?? "Claude session").prefix(100)),
+                    environment: environment, cwd: record["cwd"] as? String,
+                    cliSessionId: record["cliSessionId"] as? String
+                ))
             }
         }
     }
     return rows
+}
+
+// Read only the verified local session's tail. Usage has no window size, so
+// expose the latest token total without guessing a model-dependent percentage.
+private struct ClaudeAssistantUsage: Decodable {
+    struct Message: Decodable {
+        struct Usage: Decodable {
+            let input_tokens: Int
+            let cache_creation_input_tokens: Int?
+            let cache_read_input_tokens: Int?
+            let output_tokens: Int
+        }
+        let usage: Usage
+    }
+    let type: String
+    let sessionId: String
+    let isSidechain: Bool?
+    let message: Message
+}
+
+// The helper is spawned per refresh, so remember the last verified result on
+// disk. A hit needs the same session, path, inode, size and mtime, and the path
+// must still be a regular file (not a symlink) under the projects root.
+private struct ClaudeLocalContextCache: Codable {
+    let session: String
+    let path: String
+    let inode: UInt64
+    let size: UInt64
+    let modified: Double
+    let tokens: Int?
+}
+private(set) var claudeLocalContextLastSource = "none"
+
+private func claudeLocalFileStamp(_ file: URL) -> (inode: UInt64, size: UInt64, modified: Double)? {
+    guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]),
+          values.isRegularFile == true, values.isSymbolicLink == false,
+          let size = values.fileSize, let modified = values.contentModificationDate,
+          let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+          let inode = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value else { return nil }
+    return (inode, UInt64(size), modified.timeIntervalSince1970)
+}
+
+private func claudeLocalContextCacheURL(_ home: URL) -> URL {
+    home.appendingPathComponent("Library/Caches/com.todd.streamdeckcodex/claude-local-context.json")
+}
+
+func claudeLocalContext(_ row: ClaudeMetadata, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Int? {
+    claudeLocalContextLastSource = "none"
+    guard row.environment == "local", let id = row.cliSessionId, UUID(uuidString: id) != nil else { return nil }
+    let root = home.appendingPathComponent(".claude/projects")
+    let cacheURL = claudeLocalContextCacheURL(home)
+    if let data = try? Data(contentsOf: cacheURL), data.count <= 4096,
+       let cached = try? JSONDecoder().decode(ClaudeLocalContextCache.self, from: data),
+       cached.session == id {
+        let file = URL(fileURLWithPath: cached.path)
+        if file.lastPathComponent == id + ".jsonl",
+           file.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path,
+           let project = try? file.deletingLastPathComponent().resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+           project.isDirectory == true, project.isSymbolicLink == false,
+           let stamp = claudeLocalFileStamp(file),
+           stamp.inode == cached.inode, stamp.size == cached.size, stamp.modified == cached.modified {
+            claudeLocalContextLastSource = "cache"
+            return cached.tokens
+        }
+    }
+    let manager = FileManager.default
+    guard let projects = try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+          projects.count <= 4096 else { return nil }
+    var match: URL?
+    for project in projects {
+        guard let values = try? project.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+              values.isDirectory == true, values.isSymbolicLink == false else { continue }
+        let file = project.appendingPathComponent(id + ".jsonl")
+        guard manager.fileExists(atPath: file.path) else { continue }
+        guard match == nil,
+              let attributes = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              attributes.isRegularFile == true, attributes.isSymbolicLink == false else { return nil }
+        match = file
+    }
+    guard let match, let before = claudeLocalFileStamp(match),
+          let handle = try? FileHandle(forReadingFrom: match) else { return nil }
+    defer { try? handle.close() }
+    claudeLocalContextLastSource = "read"
+    let tokens = claudeLocalContextTail(handle, session: id)
+    // Cache only when the file did not change while it was read.
+    if let after = claudeLocalFileStamp(match), after == before {
+        let entry = ClaudeLocalContextCache(session: id, path: match.path, inode: before.inode,
+                                            size: before.size, modified: before.modified, tokens: tokens)
+        if let data = try? JSONEncoder().encode(entry) {
+            try? manager.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                         attributes: [.posixPermissions: 0o700])
+            try? data.write(to: cacheURL, options: .atomic)
+        }
+    }
+    return tokens
+}
+
+private func claudeLocalContextTail(_ handle: FileHandle, session id: String) -> Int? {
+    let limit = 1024 * 1024
+    guard let size = try? handle.seekToEnd() else { return nil }
+    let offset = size > limit ? size - UInt64(limit) : 0
+    do { try handle.seek(toOffset: offset) } catch { return nil }
+    guard let tail = try? handle.read(upToCount: limit) else { return nil }
+    let decoder = JSONDecoder()
+    let lines = tail.split(separator: 10, omittingEmptySubsequences: false)
+    for line in lines.dropFirst(offset == 0 ? 0 : 1).reversed() {
+        guard let event = try? decoder.decode(ClaudeAssistantUsage.self, from: line),
+              event.type == "assistant", event.sessionId == id, event.isSidechain != true else { continue }
+        let usage = event.message.usage
+        let counts = [usage.input_tokens, usage.cache_creation_input_tokens ?? 0, usage.cache_read_input_tokens ?? 0, usage.output_tokens]
+        guard counts.allSatisfy({ (0...Int.max / 4).contains($0) }) else { return nil }
+        let total = counts.reduce(0, +)
+        if total > 0 { return total }
+    }
+    return nil
 }
 
 func claudeCloudWorkspaceKey(environment: String, repository: String) -> String? {
@@ -214,7 +336,7 @@ func claudeUsageLabel(_ text: String) -> (weekly: Double?, bucket: String?, cont
         if period == "Weekly" { weekly = number }
     }
     if text.hasPrefix("Usage:"),
-       let parts = groups(", Context [0-9.]+[kKM]? / [0-9.]+[kKM]? \\(([0-9]+(?:\\.[0-9]+)?)%\\)$"),
+       let parts = groups(", Context [0-9.]+[kKM]? / [0-9.]+[kKM]? \\(([0-9]+(?:\\.[0-9]+)?)%\\)"),
        let raw = parts.first, let number = Double(raw), (0...100).contains(number) { context = number }
     return (weekly, bucket, context, used, period)
 }
@@ -232,9 +354,8 @@ func claudeContextCard(_ snapshot: AXSnapshot) -> (used: Double?, empty: Bool) {
     }
     guard cards.count == 1, let card = cards.first else { return (nil, false) }
     let children = snapshot.elements.indices.filter { snapshot.query.isDescendant($0, of: card) && !snapshot.elements[$0].hidden }.map { snapshot.elements[$0] }
-    // Require the actual card controls as well as its name. Never parse a
-    // percentage from the transcript or add its per-category percentages.
-    guard children.contains(where: { $0.role == "AXButton" && [$0.title, $0.description].contains("Reorder Context") }) else { return (nil, false) }
+    // Collapsed cards need not expose a reorder button. Only accept a
+    // unique total inside this card or its matching header.
     let texts = children.filter { $0.role == "AXStaticText" }.map { $0.value.isEmpty ? $0.title : $0.value }
     let values = texts.compactMap { text -> Double? in
         guard text.range(of: "^[0-9]+(?:\\.[0-9]+)?% used$", options: .regularExpression) != nil,
@@ -295,6 +416,7 @@ func claudePickLabel(_ text: String, kind: String) -> String? {
     guard value.count <= 100 else { return nil }
     if kind == "model", value.range(of: "^(?:Claude )?(?:Opus|Sonnet|Haiku|Fable) [0-9]+(?:\\.[0-9]+)*(?: \\([^)]*\\))?$", options: .regularExpression) != nil { return value }
     if kind == "reasoning", ["Low", "Medium", "High", "Extra", "Max", "Extra high", "Ultra", "Ultracode"].contains(value) { return value }
+    if kind == "permission", value == "Auto mode" { return "Auto" }
     if kind == "permission", ["Manual", "Accept edits", "Plan", "Auto", "Bypass permissions", "Ask permissions", "Auto accept edits", "Plan mode"].contains(value) { return value }
     return nil
 }
@@ -457,7 +579,7 @@ struct ClaudeCapture {
     let composer: ElementInfo
     let state: ProviderState
 }
-func captureClaude(requireForeground: Bool = true) throws -> ClaudeCapture {
+func captureClaude(requireForeground: Bool = true, readLocalContext: Bool = false) throws -> ClaudeCapture {
     if let reason = providerDesktopState() { throw ControlError.failed(reason, "NO_FOCUS") }
     guard (!requireForeground || providerForeground() == "claude"),
           let app = NSRunningApplication.runningApplications(withBundleIdentifier: claudeBundleId).first
@@ -551,7 +673,11 @@ func captureClaude(requireForeground: Bool = true) throws -> ClaudeCapture {
     state.usageAvailability = state.usageUsedPercent == nil ? "unavailable" : "ready"
     let contextCard = claudeContextCard(snapshot)
     if let used = contextCard.used { state.contextUsedPercent = used }
-    state.contextAvailability = state.contextUsedPercent != nil ? "ready" : contextCard.empty ? "empty" : "unavailable"
+    if readLocalContext, state.contextUsedPercent == nil, !contextCard.empty {
+        state.contextUsedTokens = claudeLocalContext(row)
+    }
+    let hasContext = state.contextUsedPercent != nil || state.contextUsedTokens != nil
+    state.contextAvailability = hasContext ? "ready" : contextCard.empty ? "empty" : "unavailable"
     // Environment acceptance is explicit: unverified combinations remain unsupported.
     // The source includes guarded picker operations for the hardware acceptance build.
     // Legacy Fast was Opus-only. The combined picker exposes it on newer
@@ -566,7 +692,7 @@ func captureClaude(requireForeground: Bool = true) throws -> ClaudeCapture {
     }
     if claudeButton(snapshot, labels: ["hide sidebar", "show sidebar"]) != nil { state.capabilities.append("sidebar") }
     if state.usageUsedPercent != nil { state.capabilities.append("usage") }
-    if state.contextUsedPercent != nil { state.capabilities.append("context") }
+    if hasContext { state.capabilities.append("context") }
     if row.cwd != nil || row.cloudWorkspace != nil { state.capabilities += ["new-chat", "workflow"] }
     if !row.id.hasPrefix("draft:") { state.capabilities += ["compact", "side-chat"] }
     if claudeButton(snapshot, labels: ["code settings"]) != nil { state.capabilities.append("settings") }
@@ -701,7 +827,7 @@ func observeProviderState() -> ProviderState {
     if let reason = providerDesktopState() { return ProviderState(reason: reason) }
     guard providerForeground() == "claude" else { return ProviderState(foreground: providerForeground()) }
     var state: ProviderState
-    do { state = try captureClaude().state }
+    do { state = try captureClaude(readLocalContext: true).state }
     catch { state = ProviderState(foreground: "claude", reason: error.localizedDescription) }
     if state.readOnlyScope == nil, let resets = observeClaudeResetBalances() {
         state.weeklyResetsAvailable = resets.weekly
@@ -1114,6 +1240,13 @@ func runProviderAction(_ action: String, requested: String?) {
     if action == "fixture-claude-policy", let requested,
        let data = Data(base64Encoded: requested),
        let fixture = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] {
+        if fixture["kind"] == "local-context", let path = fixture["home"], let session = fixture["session"] {
+            let home = URL(fileURLWithPath: path)
+            let matches = claudeMetadata(home: home).filter { $0.aliases.contains(session) }
+            var state = ProviderState()
+            if matches.count == 1 { state.contextUsedTokens = claudeLocalContext(matches[0], home: home) }
+            emit(ControlResult(providerState: state, ok: true, action: action, requested: nil, model: nil, effort: claudeLocalContextLastSource, message: "Local context fixture"), exitCode: 0)
+        }
         if fixture["kind"] == "context-card" {
             func node(_ role: String, _ title: String, _ parent: Int?, hidden: Bool = false) -> ElementInfo {
                 ElementInfo(element: AXUIElementCreateSystemWide(), role: role, title: title, description: "", value: "", help: "", elementFrame: nil, enabled: true, hidden: hidden, selected: false, parentIndex: parent, depth: parent == nil ? 0 : 1)

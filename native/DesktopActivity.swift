@@ -55,12 +55,14 @@ struct DesktopRouteState {
     let threadId: String?
     let cursor: UInt64
 }
+let desktopOwnerSync = "[electron-message-handler] IAB_LIFECYCLE received browser sidebar owner sync "
+
 func desktopRouteState(_ text: String) -> DesktopRouteState {
     var owners = Set<String>(); var selected: String?; var cursor: UInt64 = 0
     var latest: UInt64 = 0; var observed = false; var malformed = false
     for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
         cursor += UInt64(line.utf8.count + 1)
-        guard line.contains("[electron-message-handler] IAB_LIFECYCLE received browser sidebar owner sync ") else { continue }
+        guard line.contains(desktopOwnerSync) else { continue }
         observed = true; latest = cursor; selected = nil
         var fields: [String: String] = [:]
         for field in line.split(separator: " ") {
@@ -72,9 +74,10 @@ func desktopRouteState(_ text: String) -> DesktopRouteState {
         guard let window = fields["windowId"], Int(window).map({ $0 > 0 }) == true,
               let renderer = fields["originWebContentsId"], Int(renderer).map({ $0 > 0 }) == true else { malformed = true; continue }
         owners.insert(window + ":" + renderer)
-        guard let route = fields["ownerRoutePath"], route.hasPrefix("/local/"),
+        guard let route = fields["ownerRoutePath"]?.lowercased(),
+              let prefix = ["/local/", "/c/local-chatgpt%3a", "/c/"].first(where: { route.hasPrefix($0) }),
               let conversation = fields["conversationId"] else { continue }
-        let id = String(route.dropFirst(7)).lowercased()
+        let id = String(route.dropFirst(prefix.count))
         guard UUID(uuidString: id) != nil else { continue }
         let alias = conversation.hasPrefix("client-new-thread:") && UUID(uuidString: String(conversation.dropFirst(18))) != nil
         guard conversation.lowercased() == id || alias else { continue }
@@ -111,38 +114,63 @@ func singleComposerWindowIdentity(_ app: NSRunningApplication) -> String? {
     return "activity:\(app.processIdentifier):\(number.stringValue)"
 }
 
+// The owner route is a complete selection, even when startup aged out of
+// the two UTC days we retain. Never infer a unique retained stream that way.
+func desktopViewSelection(_ text: String, launchedAt: TimeInterval?) -> (id: String?, cursor: UInt64)? {
+    let route = desktopRouteState(text)
+    if let launchedAt {
+        let lines = text.split(separator: "\n")
+        if let startup = lines.prefix(40).first(where: { $0.contains(" info Launching app ") }) {
+            guard abs(witnessTimestamp(String(startup), fallback: 0) - launchedAt) < 10 else { return nil }
+        } else {
+            guard let sync = lines.first(where: { $0.contains(desktopOwnerSync) }),
+                  witnessTimestamp(String(sync), fallback: 0) >= launchedAt else { return nil }
+        }
+    }
+    let events: [DesktopViewEvent]
+    if text.contains("thread_stream_view_activity_changed") {
+        guard let parsed = desktopViewEvents(text) else { return nil }
+        events = parsed
+    } else {
+        events = []
+    }
+    let id = route.observed ? route.threadId : uniqueDesktopView(events)?.threadId
+    return (id, max(route.cursor, events.last?.cursor ?? 0))
+}
+
 func currentSingleViewWitness() -> DesktopWitness? {
     guard let app = try? runningCodex(), let launchDate = app.launchDate,
           let windowIdentity = singleComposerWindowIdentity(app) else { return nil }
     // Read complete daily fragments for this process in chronological order.
-    // Missing startup, oversized history, truncation, or replacement fail closed.
+    // Require one process session across the retained daily fragments.
     let paths = desktopLogFiles().filter {
         URL(fileURLWithPath: $0).lastPathComponent.contains("-\(app.processIdentifier)-t0-i1-")
     }.sorted()
-    guard let path = paths.first, paths.allSatisfy({ $0.hasSuffix("-0.log") }) else { return nil }
+    let sessions = Set(paths.map { URL(fileURLWithPath: $0).lastPathComponent.dropLast("000000-0.log".count) })
+    guard let path = paths.first, sessions.count == 1,
+          paths.allSatisfy({ $0.range(of: #"-t0-i1-[0-9]{6}-0\.log$"#, options: .regularExpression) != nil }) else { return nil }
     var baselines: [String: DesktopLogSnapshot] = [:]; var text = ""
     for fragment in paths {
-        guard let snapshot = logSnapshot(fragment), snapshot.size <= maximumWitnessReadBytes,
-              let handle = FileHandle(forReadingAtPath: fragment) else { return nil }
+        guard let snapshot = logSnapshot(fragment), snapshot.size <= maximumWitnessReadBytes else { return nil }
+        baselines[fragment] = snapshot
+        if snapshot.size == 0 { continue }
+        guard let handle = FileHandle(forReadingAtPath: fragment) else { return nil }
         let data = try? handle.read(upToCount: Int(snapshot.size)); try? handle.close()
         guard let data, data.count == Int(snapshot.size),
               let chunk = String(data: data, encoding: .utf8), chunk.hasSuffix("\n"),
               text.utf8.count + data.count <= maximumWitnessReadBytes else { return nil }
-        text += chunk; baselines[fragment] = snapshot
+        text += chunk
     }
     guard let snapshot = baselines[path] else { return nil }
     guard
-          let startup = text.split(separator: "\n").prefix(40).first(where: { $0.contains(" info Launching app ") }),
-          abs(witnessTimestamp(String(startup), fallback: 0) - launchDate.timeIntervalSince1970) < 10,
-          let events = desktopViewEvents(text),
+          let selection = desktopViewSelection(text, launchedAt: launchDate.timeIntervalSince1970),
+          let selected = selection.id,
           baselines.allSatisfy({ path, before in
               guard let after = logSnapshot(path) else { return false }; return after.identity == before.identity && after.size >= before.size
           }),
           singleComposerWindowIdentity(app) == windowIdentity else { return nil }
-    let route = desktopRouteState(text)
-    guard let selected = route.observed ? route.threadId : uniqueDesktopView(events)?.threadId else { return nil }
     return DesktopWitness(conversationId: selected, rendererWindowId: windowIdentity, path: path,
-                          cursor: max(route.cursor, events.last?.cursor ?? 0), fileIdentity: snapshot.identity,
+                          cursor: selection.cursor, fileIdentity: snapshot.identity,
                           observedAt: snapshot.modifiedAt, fileModifiedAt: snapshot.modifiedAt,
                           baselines: baselines)
 }

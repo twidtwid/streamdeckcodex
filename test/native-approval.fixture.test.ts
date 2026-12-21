@@ -47,6 +47,28 @@ describe("native approval-mode fixtures", () => {
     });
   });
 
+  it("keeps the live permission and meter on a collapsed composer with a model picker", () => {
+    expect(composerFixture("collapsed-context")).toMatchObject({
+      ok: true,
+      approvalMode: "custom",
+      contextUsedPercent: 37,
+    });
+  });
+  it("reads only a single visible composer context image", () => {
+    expect(composerFixture("context-image")).toMatchObject({
+      ok: true,
+      contextUsedPercent: 37,
+    });
+    for (const scenario of [
+      "context-hidden",
+      "context-duplicate",
+      "context-transcript",
+      "context-outside",
+    ])
+      expect(composerFixture(scenario)).not.toHaveProperty(
+        "contextUsedPercent",
+      );
+  });
   it("keeps pending input usable when the approval control is unavailable", () => {
     expect(composerFixture("pending-without-approval-control")).toMatchObject({
       ok: true,
@@ -116,6 +138,11 @@ describe("native approval-mode fixtures", () => {
   );
 
   it.each([
+    ["custom", "Change permissions Use Work settings"],
+    ["custom", "Change permissions, automatic review enabled"],
+    ["custom", "Custom · Auto-review"],
+    ["unknown", "Permissions"],
+    ["unknown", "Managed by enterprise policy"],
     ["ask", "Change permissions Ask for approval"],
     ["approve", "Change permissions Approve for me"],
     ["yolo", "Change permissions Full access"],

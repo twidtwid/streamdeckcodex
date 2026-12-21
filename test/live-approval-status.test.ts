@@ -373,3 +373,43 @@ describe("focused native approval status", () => {
     ).toEqual(persisted);
   });
 });
+
+it("uses a matched live composer for permissions and context when no rollout exists", async () => {
+  let threadId = "chat-a";
+  const store = new CodexStore({
+    databasePath: ":memory:",
+    activeThreadId: () => threadId,
+    liveComposerReader: async () => ({
+      conversationId: "chat-a",
+      rendererWindowId: "window",
+      pendingInput: false,
+      approvalMode: "approve",
+      contextUsedPercent: 37,
+    }),
+  });
+  try {
+    await store.refreshLiveComposer();
+    expect(store.focusedThread()).toBeUndefined();
+    expect(store.permissionAvailability()).toMatchObject({
+      state: "ready",
+      value: "approve",
+    });
+    expect(store.contextAvailability()).toMatchObject({
+      state: "ready",
+      value: { remainingPercent: 63 },
+    });
+    const snapshot = store.contextSnapshot();
+    expect(snapshot).toMatchObject({
+      threadId: "chat-a",
+      remainingPercent: 63,
+    });
+    const { contextKeySvg } = await import("../src/lib/visuals.js");
+    expect(contextKeySvg(snapshot, "exact")).not.toContain(">MAX</tspan>");
+    threadId = "chat-b";
+    await store.refreshLiveComposer(true);
+    expect(store.contextSnapshot()).toBeUndefined();
+    expect(store.permissionAvailability().state).toBe("unavailable");
+  } finally {
+    store.close();
+  }
+});

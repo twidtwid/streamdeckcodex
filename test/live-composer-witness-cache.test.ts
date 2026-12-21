@@ -49,3 +49,17 @@ describe("incremental live-composer witness reads", () => {
     expect(invoke.mock.calls[2]?.[1]).toBeUndefined();
   });
 });
+
+it("passes through a native context percentage only in range", async () => {
+  for (const value of [0, 37, 101, -1]) {
+    const result = await __liveComposerTest.readWithInvoker(
+      threadId,
+      vi
+        .fn()
+        .mockResolvedValue({ ...response("proof"), contextUsedPercent: value }),
+    );
+    expect(result?.contextUsedPercent).toBe(
+      value >= 0 && value <= 100 ? value : undefined,
+    );
+  }
+});

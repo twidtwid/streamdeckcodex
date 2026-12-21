@@ -6,7 +6,11 @@ import type {
   UsageSnapshot,
 } from "../types.js";
 import type { AvailabilityReason } from "./availability.js";
-import { compactContext, type ContextView } from "./context.js";
+import {
+  compactContext,
+  compactTokenCount,
+  type ContextView,
+} from "./context.js";
 import type { CodexApprovalMode } from "./codex-ui-control.js";
 import { LUCIDE_PATHS } from "./lucide-paths.js";
 import { WORDMARK_PATHS } from "./wordmark-paths.js";
@@ -396,8 +400,10 @@ export function usageKeySvg(
 ): string {
   const used = Math.round(snapshot?.usedPercent ?? 0);
   const remaining = Math.max(0, 100 - used);
-  const color =
-    snapshot === undefined
+  const stale = snapshot?.cached && now - snapshot.observedAt > 60 * 60 * 1000;
+  const color = stale
+    ? "#F4B740"
+    : snapshot === undefined
       ? "#6C7480"
       : used >= 90
         ? "#F85149"
@@ -425,12 +431,16 @@ export function usageKeySvg(
     labels.heading ?? (mode === "resets" ? "RESETS" : "WEEKLY LEFT");
   const footer =
     labels.footer ??
-    (mode === "resets"
-      ? "AVAILABLE"
-      : snapshot && resetMs !== undefined
-        ? `RESET ${reset}`
-        : "");
-  const valueSize = snapshot ? 40 : 22;
+    (snapshot?.cached
+      ? stale
+        ? "STALE"
+        : "CACHED"
+      : mode === "resets"
+        ? "AVAILABLE"
+        : snapshot && resetMs !== undefined
+          ? `RESET ${reset}`
+          : "");
+  const valueSize = mainValue === "NO DATA" ? 22 : 40;
   const barWidth =
     snapshot && mode === "weekly" ? Math.round(104 * (remaining / 100)) : 0;
 
@@ -452,10 +462,16 @@ export function contextKeySvg(
     heading?: string;
     accent?: string;
     footer?: string;
+    usedTokens?: number;
     unavailableValue?: string;
   } = {},
 ): string {
-  const footer = labels.footer ?? (snapshot?.cached ? "CACHED" : undefined);
+  const percentOnly =
+    mode === "exact" && snapshot && snapshot.maxTokens === undefined;
+  const footer =
+    labels.footer ??
+    (percentOnly ? "PERCENT ONLY" : snapshot?.cached ? "CACHED" : undefined);
+  const tokensOnly = !snapshot ? labels.usedTokens : undefined;
   const known = snapshot !== undefined;
   const remaining = snapshot?.remainingPercent ?? 0;
   const used = Math.max(0, 100 - remaining);
@@ -470,23 +486,32 @@ export function contextKeySvg(
   const usedValue = compact[0] ?? "--";
   const maxValue = compact[1] ?? "--";
   const barWidth = snapshot ? Math.round(104 * (used / 100)) : 0;
-  const valueMarkup = !known
-    ? `<text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="22" font-weight="800">${escapeXml(labels.unavailableValue ?? "NO DATA")}</text>`
-    : mode === "exact"
-      ? `<text x="72" y="65" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="24" font-weight="800">${usedValue} <tspan fill="#9DA5B2" font-size="10" font-weight="700">USED</tspan></text>
+  const valueMarkup =
+    tokensOnly !== undefined
+      ? `<text x="72" y="88" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="36" font-weight="800">${compactTokenCount(tokensOnly)}</text>`
+      : !known
+        ? `<text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="22" font-weight="800">${escapeXml(labels.unavailableValue ?? "NO DATA")}</text>`
+        : mode === "exact" && !percentOnly
+          ? `<text x="72" y="65" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="24" font-weight="800">${usedValue} <tspan fill="#9DA5B2" font-size="10" font-weight="700">USED</tspan></text>
          <text x="72" y="88" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="21" font-weight="750">${maxValue} <tspan fill="#9DA5B2" font-size="10" font-weight="700">MAX</tspan></text>`
-      : `<text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="38" font-weight="800">${remaining}%</text>`;
+          : `<text x="72" y="82" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,system-ui,sans-serif" font-size="38" font-weight="800">${remaining}%</text>`;
   const heading =
     labels.heading ??
-    (mode === "remaining" && known ? "CONTEXT LEFT" : "CONTEXT");
+    ((mode === "remaining" || percentOnly) && known
+      ? "CONTEXT LEFT"
+      : "CONTEXT");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
     <rect width="144" height="144" fill="#090B0F"/>
     ${labels.accent ? `<rect width="144" height="6" fill="${labels.accent}"/>` : ""}
     <text x="72" y="34" text-anchor="middle" fill="${labels.accent ?? "#B8C0CC"}" font-family="-apple-system,system-ui,sans-serif" font-size="14" font-weight="750" letter-spacing=".25">${escapeXml(heading)}</text>
     ${valueMarkup}
-    <rect x="20" y="96" width="104" height="8" rx="4" fill="#2B313B"/>
-    <rect x="20" y="96" width="${barWidth}" height="8" rx="4" fill="${color}"/>
+    ${
+      tokensOnly !== undefined
+        ? ""
+        : `<rect x="20" y="96" width="104" height="8" rx="4" fill="#2B313B"/>
+    <rect x="20" y="96" width="${barWidth}" height="8" rx="4" fill="${color}"/>`
+    }
     ${footer ? `<text x="72" y="127" text-anchor="middle" fill="#8D97A5" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="750">${escapeXml(footer)}</text>` : ""}
   </svg>`;
 }

@@ -421,6 +421,8 @@ export class CodexStore {
   #usageCache:
     | { at: number; snapshot?: UsageSnapshot; reason?: AvailabilityReason }
     | undefined;
+  /** One warning per reason per outage. Bounded by the reason union. */
+  readonly #usageFailures = new Set<AvailabilityReason>();
   #usagePromise: Promise<UsageSnapshot | undefined> | undefined;
   readonly #usageFetcher: () => Promise<UsageSnapshot>;
   #contextCache:
@@ -627,6 +629,12 @@ export class CodexStore {
     return this.recentThreads(1)[0];
   }
 
+  /** Desktop routes can be live even without a local SQLite row. Only use
+   * this ID for operations that independently verify the focused native UI. */
+  desktopThreadId(): string | undefined {
+    return this.#focusedThreadId(Date.now());
+  }
+
   focusedThread(): AgentSnapshot | undefined {
     const now = Date.now();
     const activeId = this.#focusedThreadId(now);
@@ -674,9 +682,10 @@ export class CodexStore {
 
   liveComposerAvailability(): Availability<LiveComposerState> {
     const now = Date.now();
-    if (!this.focusedThread()?.id) return unavailable("no-focus", now);
+    const id = this.#focusedThreadId(now);
+    if (!id) return unavailable("no-focus", now);
     const state = this.liveComposerState();
-    return state
+    return state && state.conversationId === id
       ? ready(state, now)
       : unavailable(this.#liveComposerUnavailableReason, now);
   }
@@ -866,29 +875,55 @@ export class CodexStore {
 
   contextAvailability(): Availability<ContextSnapshot> {
     const now = Date.now();
+    const id = this.#focusedThreadId(now);
+    if (!id) return unavailable("no-focus", now);
     const thread = this.focusedThread();
-    if (!thread) return unavailable("no-focus", now);
     if (
-      this.#contextCache &&
-      this.#contextCache.threadId === thread.id &&
-      now - this.#contextCache.at < 1_000
+      thread?.id === id &&
+      (this.#contextCache?.threadId !== id ||
+        now - this.#contextCache.at >= 1_000)
     ) {
-      return this.#contextCache.availability;
+      this.#contextCache = {
+        at: now,
+        threadId: id,
+        availability: contextAvailabilityFromLines(
+          this.#rolloutTail(thread.rolloutPath),
+          id,
+          now,
+        ),
+      };
     }
-    const availability = contextAvailabilityFromLines(
-      this.#rolloutTail(thread.rolloutPath),
-      thread.id,
-      now,
-    );
-    this.#contextCache = {
-      at: now,
-      threadId: thread.id,
-      availability,
-    };
-    return availability;
+    const rollout =
+      thread?.id === id && this.#contextCache?.threadId === id
+        ? this.#contextCache.availability
+        : undefined;
+    if (rollout?.state === "ready") return rollout;
+
+    // A live percentage is preferable to stale or absent local token counts.
+    const meter = this.#liveComposerCache;
+    if (
+      !this.#liveComposerUnavailable &&
+      meter &&
+      now - meter.at < LIVE_COMPOSER_CACHE_MS &&
+      meter.state.conversationId === id &&
+      meter.state.contextUsedPercent !== undefined
+    ) {
+      return ready(
+        {
+          threadId: id,
+          remainingPercent: Math.round(100 - meter.state.contextUsedPercent),
+          observedAt: meter.at,
+        },
+        meter.at,
+      );
+    }
+    return rollout ?? unavailable("not-exposed", now);
   }
 
   contextSnapshot(): ContextSnapshot | undefined {
+    const availability = this.contextAvailability();
+    if (availability.state === "ready") return availability.value;
+    if (availability.reason !== "stale") return undefined;
     const thread = this.focusedThread();
     return thread
       ? contextDisplayFromLines(
@@ -981,7 +1016,9 @@ export class CodexStore {
    * fetch and a failed rollout fallback both record a structured reason so
    * the tick can kick this without awaiting it.
    */
-  async usageSnapshot(): Promise<UsageSnapshot | undefined> {
+  async usageSnapshot(
+    warn?: (message: string) => void,
+  ): Promise<UsageSnapshot | undefined> {
     const now = Date.now();
     if (this.#usageCache && now - this.#usageCache.at < USAGE_CACHE_MS) {
       return this.#usageCache.snapshot;
@@ -990,11 +1027,18 @@ export class CodexStore {
 
     this.#usagePromise = (async () => {
       let snapshot: UsageSnapshot | undefined;
-      let reason: AvailabilityReason = "not-exposed";
+      let reason: AvailabilityReason | undefined;
       try {
         snapshot = await this.#usageFetcher();
+        this.#usageFailures.clear();
       } catch (error) {
         reason = availabilityReasonFromError(error);
+        // RPC messages can include private server output and vary per call
+        // (timings, PIDs). Key on the category only, so an outage warns once.
+        if (warn && !this.#usageFailures.has(reason)) {
+          this.#usageFailures.add(reason);
+          warn("Codex account usage refresh failed (" + reason + ")");
+        }
         try {
           snapshot = this.recentThreads(12)
             .map((thread) =>
@@ -1006,16 +1050,21 @@ export class CodexStore {
           // The fetch reason is the useful one; a fallback failure adds nothing.
         }
       }
-      const previous = this.#usageCache?.snapshot;
+      if (reason) {
+        const previous = this.#usageCache?.snapshot;
+        if (
+          previous &&
+          (!snapshot || previous.observedAt >= snapshot.observedAt)
+        )
+          snapshot = previous;
+        if (snapshot) snapshot = { ...snapshot, cached: true };
+      }
       this.#usageCache = {
         at: Date.now(),
-        ...(snapshot
-          ? { snapshot }
-          : previous
-            ? { snapshot: previous, reason }
-            : { reason }),
+        ...(snapshot ? { snapshot } : {}),
+        ...(reason ? { reason } : {}),
       };
-      return snapshot ?? previous;
+      return snapshot;
     })().finally(() => {
       this.#usagePromise = undefined;
     });

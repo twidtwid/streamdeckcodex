@@ -22,6 +22,7 @@ export interface NativeControlResult extends LivePickerState {
   mode?: CodexMode;
   active?: boolean;
   approvalMode?: CodexApprovalMode;
+  contextUsedPercent?: number;
   pendingInput?: boolean;
   draftEmpty?: boolean;
   inputKind?: "approval";
@@ -257,6 +258,7 @@ export const __nativeControlTest = {
 };
 
 export interface LiveComposerState {
+  contextUsedPercent?: number;
   pendingInput: boolean;
   draftEmpty?: boolean;
   inputKind?: "approval";
@@ -322,6 +324,11 @@ async function readLiveComposerStateUsing(
     ...(parsed.inputKind === "approval" ? { inputKind: parsed.inputKind } : {}),
     ...(parsed.inputTitle?.trim()
       ? { inputTitle: parsed.inputTitle.trim() }
+      : {}),
+    ...(typeof parsed.contextUsedPercent === "number" &&
+    parsed.contextUsedPercent >= 0 &&
+    parsed.contextUsedPercent <= 100
+      ? { contextUsedPercent: parsed.contextUsedPercent }
       : {}),
     ...(parsed.approvalMode ? { approvalMode: parsed.approvalMode } : {}),
     conversationId: parsed.conversationId,
