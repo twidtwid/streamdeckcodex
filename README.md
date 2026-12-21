@@ -3,12 +3,12 @@
 [![CI](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml/badge.svg)](https://github.com/twidtwid/deckmeter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**DeckMeter v0.3.2** puts Claude Code, Codex and Google Antigravity on your
+**DeckMeter v0.3.3** puts Claude Code, Codex and Google Antigravity on your
 Stream Deck. See how much usage and context you have left. Press a key to
 change the permission mode in your conversation.
 
-[**Download DeckMeter for Mac**](https://github.com/twidtwid/deckmeter/releases/download/v0.3.2/com.todd.streamdeckcodex.streamDeckPlugin)
-· [Release files and checksums](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.2)
+[**Download DeckMeter for Mac**](https://github.com/twidtwid/deckmeter/releases/download/v0.3.3/com.todd.streamdeckcodex.streamDeckPlugin)
+· [Release files and checksums](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.3)
 · [Support](https://deckmeter.dev/support.html)
 · [Privacy](https://deckmeter.dev/privacy.html)
 
@@ -47,6 +47,18 @@ Use one column per app. The top stripe identifies the app even when you switch m
 Add **Approval Mode** twice. Set **Application** in the inspector for each key. **Follow active app** shares a key between Claude Code and Codex.
 Older bindings default to Codex. Antigravity has three dedicated actions.
 Add them by hand to any editable layout, including the [bundled profiles](#included-codex-profiles).
+
+### Stream Deck 8.0 AI / MCP Setup
+
+In **Preferences → AI**, connect your AI app and restart it. Back up your
+profile first. A connected app can edit any profile.
+
+Ask it to use the [3×3 layout above](#build-a-33-layout) on a blank page.
+DeckMeter’s 18 actions appear in the full catalog. If the app filters for
+AI-ready actions, drag the keys into place yourself. Stream Deck 8.0 cannot
+configure DeckMeter’s settings through MCP yet. Set **Application** on the
+two **Approval Mode** keys by hand, one to **Claude Code** and one to **Codex**.
+Use **Antigravity Permissions** for the third column.
 
 ## What it does
 

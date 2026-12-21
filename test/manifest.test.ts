@@ -10,6 +10,7 @@ const manifest = JSON.parse(
 ) as {
   Actions: Array<{
     UUID: string;
+    Tooltip: string;
     Controllers?: string[];
     Encoder?: { layout?: string };
     Icon: string;
@@ -79,6 +80,19 @@ describe("Stream Deck manifest", () => {
         (left, right) => left - right,
       ),
     ).toEqual([0, 0, 1, 1, 2, 2, 7, 7, 9, 9]);
+  });
+
+  it("identifies each action and controller in the public picker tooltip", () => {
+    for (const action of manifest.Actions) {
+      const { Controllers, Tooltip, UUID } = action;
+      expect(Tooltip, UUID).toMatch(/Codex|Claude Desktop|Antigravity/);
+      if (Controllers?.includes("Keypad"))
+        expect(Tooltip, UUID).toMatch(/\bkey\b/i);
+      if (Controllers?.includes("Encoder"))
+        expect(Tooltip, UUID).toMatch(/\bdial\b/i);
+      if (action.VisibleInActionsList === false)
+        expect(Tooltip, UUID).toMatch(/profile-only/i);
+    }
   });
 
   it("declares the complete companion surface", () => {

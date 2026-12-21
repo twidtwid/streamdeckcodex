@@ -13,7 +13,7 @@
           "TitleAlignment": "bottom"
         }
       ],
-      "Tooltip": "Cycle the selected app's offered permission modes. Claude includes Bypass and its workspace confirmation.",
+      "Tooltip": "Key for Codex, Claude Desktop or Auto. Press to cycle permissions in the focused Code chat. Modes can include Full Access or Bypass.",
       "UUID": "com.todd.streamdeckcodex.approval-mode"
     },
     {
@@ -27,7 +27,7 @@
           "TitleAlignment": "bottom"
         }
       ],
-      "Tooltip": "Run the labeled command or workflow. Unsupported provider features show their status.",
+      "Tooltip": "Profile-only key for Codex, Claude Desktop or Auto. Press to run the labeled command or workflow in the focused chat.",
       "UUID": "com.todd.streamdeckcodex.keycap",
       "VisibleInActionsList": false
     },
@@ -43,7 +43,7 @@
           "TitleAlignment": "bottom"
         }
       ],
-      "Tooltip": "Follow a recent Codex chat and display its live status.",
+      "Tooltip": "Codex key. Show a recent chat’s status. Press to open and acknowledge it without focusing the chat first.",
       "UUID": "com.todd.streamdeckcodex.agent-status"
     },
     {
@@ -66,7 +66,7 @@
           "TitleAlignment": "bottom"
         }
       ],
-      "Tooltip": "Toggle FAST or Plan, compact the task, or open Review, Browser, Files, and Side chat.",
+      "Tooltip": "Key or dial for Codex, Claude Desktop or Auto. Rotate the dial to choose a command. Press to run it in the focused app.",
       "UUID": "com.todd.streamdeckcodex.command"
     },
     {
@@ -89,7 +89,7 @@
           "TitleAlignment": "bottom"
         }
       ],
-      "Tooltip": "Launch PR review, debugging, refactoring, or a custom Codex workflow.",
+      "Tooltip": "Key or dial for Codex, Claude Desktop or Auto. Rotate to choose a workflow. Press to launch it in the focused workspace or start a Claude draft.",
       "UUID": "com.todd.streamdeckcodex.workflow"
     },
     {
@@ -110,7 +110,7 @@
           "Image": "imgs/actions/model"
         }
       ],
-      "Tooltip": "Preview available models for the selected app, then press to apply.",
+      "Tooltip": "Dial for Codex, Claude Desktop or Auto. Rotate to preview models. Press to apply the displayed model to the focused chat.",
       "UUID": "com.todd.streamdeckcodex.model"
     },
     {
@@ -131,7 +131,7 @@
           "Image": "imgs/actions/reasoning"
         }
       ],
-      "Tooltip": "View and change the selected app session’s reasoning effort.",
+      "Tooltip": "Dial for Codex, Claude Desktop or Auto. Rotate to preview effort levels. Press to apply one to the focused chat. N/A means the model has fixed effort.",
       "UUID": "com.todd.streamdeckcodex.reasoning"
     },
     {
@@ -152,7 +152,7 @@
           "Image": "imgs/actions/navigator"
         }
       ],
-      "Tooltip": "Rotate to browse recent Codex chats and press to open the selected one.",
+      "Tooltip": "Codex dial. Rotate to browse recent chats. Press to open the selected chat without focusing it first.",
       "UUID": "com.todd.streamdeckcodex.agent-navigator"
     },
     {
@@ -166,7 +166,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display available usage and identify the selected app and quota bucket.",
+      "Tooltip": "Key for Codex, Claude Desktop or Auto. Press to switch Codex quota views or refresh Claude usage. Auto follows the active app.",
       "UUID": "com.todd.streamdeckcodex.usage"
     },
     {
@@ -179,7 +179,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display Codex weekly capacity. Press to switch between capacity left and resets available.",
+      "Tooltip": "Codex key. Press to switch between weekly capacity left and available resets. No chat focus needed.",
       "UUID": "com.todd.streamdeckcodex.codex-weekly"
     },
     {
@@ -192,7 +192,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display the quota currently exposed by Claude Code, with its period and bucket. Press to cycle allowance, weekly resets, and Fable resets. Open Claude Settings > Usage to refresh reset counts. Background readings are marked cached; removed quotas show no data.",
+      "Tooltip": "Claude Desktop key. Press to cycle allowance, weekly resets and Fable resets. Open Settings > Usage for fresh balances. Background readings are cached.",
       "UUID": "com.todd.streamdeckcodex.claude-weekly"
     },
     {
@@ -206,7 +206,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display context left for the verified active session.",
+      "Tooltip": "Key for Codex, Claude Desktop or Auto. Focus a Codex or Claude Code chat. Press to switch Codex context views or refresh Claude context.",
       "UUID": "com.todd.streamdeckcodex.context"
     },
     {
@@ -219,7 +219,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display context left for the focused Codex task. Press to switch to token counts.",
+      "Tooltip": "Codex key. Focus a Codex chat in ChatGPT. Press to switch between context left and token counts when available.",
       "UUID": "com.todd.streamdeckcodex.codex-context"
     },
     {
@@ -232,7 +232,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display the last context reading from the most recently verified Claude Code session. Press to refresh.",
+      "Tooltip": "Claude Desktop key. Focus the Code tab and press to refresh context. For SSH or Cloud, show the context indicator or Session Details.",
       "UUID": "com.todd.streamdeckcodex.claude-context"
     },
     {
@@ -245,7 +245,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display the quota Antigravity reports for each model group. Press to step through the weekly and five-hour limits.",
+      "Tooltip": "Antigravity key. Press to cycle model groups and weekly or five-hour limits. Works in the background.",
       "UUID": "com.todd.streamdeckcodex.antigravity-usage"
     },
     {
@@ -258,7 +258,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Display context left for the Antigravity conversation viewed most recently. Press to refresh.",
+      "Tooltip": "Antigravity key. Press to refresh estimated context left for the last viewed conversation. Works in the background.",
       "UUID": "com.todd.streamdeckcodex.antigravity-context"
     },
     {
@@ -271,7 +271,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Step the open Antigravity conversation through the permission presets its composer offers: Request Review, Default, Auto, Turbo.",
+      "Tooltip": "Antigravity key. Press to cycle the open conversation’s permission presets. Works in the background when the target is unambiguous.",
       "UUID": "com.todd.streamdeckcodex.antigravity-permissions"
     },
     {
@@ -285,7 +285,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Read-only local health details; press to cycle components.",
+      "Tooltip": "Key for Codex, Claude Desktop or Auto. Press to cycle Codex health checks or refresh Claude status. Auto follows the active app.",
       "UUID": "com.todd.streamdeckcodex.health"
     }
   ],
@@ -387,5 +387,5 @@
   "SupportURL": "https://deckmeter.dev/support.html",
   "URL": "https://deckmeter.dev",
   "UUID": "com.todd.streamdeckcodex",
-  "Version": "0.3.2.0"
+  "Version": "0.3.3.0"
 }

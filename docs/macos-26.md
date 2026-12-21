@@ -8,7 +8,7 @@ how DeckMeter handles local data.
 
 ## First run
 
-Install [DeckMeter v0.3.2](../README.md#install-from-github) and open the
+Install [DeckMeter v0.3.3](../README.md#install-from-github) and open the
 desktop app you want to use. Grant Accessibility once for the installed helper.
 Only Codex users with a stuck usage reading need the [LaunchAgent](#codex-usage-on-macos-26).
 

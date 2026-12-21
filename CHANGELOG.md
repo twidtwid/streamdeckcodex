@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## 0.3.3 — 2026-12-21
+
+- All 18 action tooltips identify the app, key or dial, and what happens when you press or turn it. Workflow Key is marked profile-only.
+- Added [Stream Deck 8.0 AI / MCP setup](README.md#stream-deck-80-ai--mcp-setup) for the three-app layout. Choose each Approval Mode key’s app in the inspector. Existing profiles and settings are unchanged.
+
 ## 0.3.2 — 2026-12-20
 
 - The Stream Deck + Reasoning dial now uses the exact Codex model version in the focused chat. If the model has no selectable effort levels, the dial shows **MODEL DEFAULT / N/A** and ignores turns and presses.

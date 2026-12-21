@@ -1,7 +1,7 @@
 # DeckMeter · Elgato Marketplace readiness
 
 > The listing is a draft. Verify the $4.20 price, product name and signed
-> installer in Maker Console. The [GitHub release](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.2)
+> installer in Maker Console. The [GitHub release](https://github.com/twidtwid/deckmeter/releases/tag/v0.3.3)
 > is free and open source. Test the processed Marketplace package separately.
 
 This checklist maps DeckMeter to Elgato's current official requirements.
