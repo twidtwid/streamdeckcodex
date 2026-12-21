@@ -358,7 +358,7 @@ describe("live Codex usage", () => {
       "resets",
     );
 
-    expect(svg).toContain(">RESETS</text>");
+    expect(svg).toContain(">CODEX RESETS</text>");
     expect(svg).toContain(">3</text>");
     expect(svg).toContain(">AVAILABLE</text>");
   });

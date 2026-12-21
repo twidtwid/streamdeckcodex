@@ -5,9 +5,9 @@
     {
       "type": "text",
       "key": "title",
-      "rect": [16, 10, 136, 24],
-      "alignment": "left",
-      "font": { "size": 16, "weight": 600 },
+      "rect": [8, 10, 184, 24],
+      "alignment": "center",
+      "font": { "size": 15, "weight": 600 },
       "text-overflow": "clip"
     },
     {

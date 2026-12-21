@@ -16,7 +16,8 @@ import { setProviderBadge } from "./presentation.js";
 import { renderFeedback, renderKey, resetRender } from "../render-cache.js";
 import {
   keycapSvg,
-  modeKeySvg,
+  permissionKeySvg,
+  PROVIDER_ACCENT,
   commandKeySvg,
   contextKeySvg,
   svgDataUrl,
@@ -155,7 +156,7 @@ type Settings = Record<string, any> & { provider?: ProviderSetting };
 type Visible = {
   action: Action<any>;
   settings: Settings;
-  provider?: string | undefined;
+  provider?: ProviderId | undefined;
   identity?: string;
   model?: string | undefined;
   preview?: { identity: string; options: ProviderOption[]; index: number };
@@ -231,7 +232,7 @@ export class ProviderAction extends SingletonAction<any> {
     entry.model = observation.model;
     setProviderBadge(
       entry.action.id,
-      this.#providerOverride
+      this.#providerOverride || this.kind() === "approval-mode"
         ? undefined
         : entry.settings.provider === undefined
           ? undefined
@@ -689,7 +690,7 @@ export class ProviderAction extends SingletonAction<any> {
                 Date.now(),
                 {
                   heading: fable ? "FABLE RESETS" : "WEEKLY RESETS",
-                  accent: "#E7A589",
+                  accent: PROVIDER_ACCENT.claude,
                   footer: resets
                     ? current
                       ? "AVAILABLE"
@@ -728,7 +729,7 @@ export class ProviderAction extends SingletonAction<any> {
                         ? claudeUsageLabel(cached).toUpperCase()
                         : "CACHED",
                     }),
-              accent: "#E7A589",
+              accent: PROVIDER_ACCENT.claude,
             }),
           ),
         );
@@ -755,7 +756,7 @@ export class ProviderAction extends SingletonAction<any> {
               "remaining",
               {
                 heading: "CLAUDE CONTEXT",
-                accent: "#E7A589",
+                accent: PROVIDER_ACCENT.claude,
                 ...(tokens === undefined ? {} : { usedTokens: tokens }),
                 unavailableValue:
                   active && observation.contextAvailability === "automatic"
@@ -776,7 +777,9 @@ export class ProviderAction extends SingletonAction<any> {
                           : active &&
                               observation.contextAvailability === "unavailable"
                             ? "NOT EXPOSED"
-                            : "",
+                            : cached
+                              ? "LEFT"
+                              : "",
               },
             ),
           ),
@@ -806,7 +809,6 @@ export class ProviderAction extends SingletonAction<any> {
     }
     if (kind === "approval-mode") {
       label = "Permissions";
-      icon = "shield";
       if (
         entry.provider === "claude" &&
         state === "BACKGROUND" &&
@@ -964,7 +966,7 @@ export class ProviderAction extends SingletonAction<any> {
                 scaled.options.length <= 1
                   ? 100
                   : (scaled.index / (scaled.options.length - 1)) * 100,
-              bar_fill_c: entry.preview ? "#F4B740" : "#E7A589",
+              bar_fill_c: entry.preview ? "#F4B740" : PROVIDER_ACCENT.claude,
             }
           : { value: 0, bar_fill_c: "#8B949E" };
       await renderFeedback(entry.action, {
@@ -977,7 +979,7 @@ export class ProviderAction extends SingletonAction<any> {
         entry.action,
         svgDataUrl(
           kind === "approval-mode"
-            ? modeKeySvg(detail, label, icon)
+            ? permissionKeySvg(entry.provider ?? "auto", detail, label)
             : keycapSvg(label, detail, icon),
         ),
       );

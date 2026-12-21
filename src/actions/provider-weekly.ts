@@ -33,12 +33,7 @@ export class CodexWeeklyAction extends SingletonAction {
     const mode = this.#mode.get(actionInstance.id) ?? "weekly";
     await renderKey(
       actionInstance,
-      svgDataUrl(
-        usageKeySvg(codexStore.usageSnapshotCached(), mode, Date.now(), {
-          heading: mode === "resets" ? "CODEX RESETS" : "CODEX LEFT",
-          accent: "#9CD5FE",
-        }),
-      ),
+      svgDataUrl(usageKeySvg(codexStore.usageSnapshotCached(), mode)),
     );
   }
 }

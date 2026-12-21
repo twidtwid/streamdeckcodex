@@ -29,6 +29,7 @@ vi.mock("../src/lib/render-cache.js", () => ({
   renderKey: (a: FakeStreamDeckAction, image: string) => a.setImage(image),
 }));
 import { CodexWeeklyAction } from "../src/actions/provider-weekly.js";
+import { ContextAction } from "../src/actions/context.js";
 import { CodexContextAction } from "../src/actions/provider-context.js";
 const svg = (key: FakeStreamDeckAction) =>
   Buffer.from(
@@ -41,6 +42,7 @@ describe("fixed Codex key press behavior", () => {
   beforeEach(() => vi.clearAllMocks());
   it.each([
     [CodexWeeklyAction, "CODEX LEFT", "CODEX RESETS"],
+    [ContextAction, "CODEX CONTEXT", "CODEX TOKENS"],
     [CodexContextAction, "CODEX CONTEXT", "CODEX TOKENS"],
   ] as const)(
     "toggles, retains state during refresh, and returns for %s",
@@ -50,6 +52,9 @@ describe("fixed Codex key press behavior", () => {
       const event = keyEvent(key) as never;
       await action.onWillAppear(event);
       expect(svg(key)).toContain(initial);
+      expect(svg(key)).toContain(
+        '<rect width="144" height="6" fill="#33D9FF"/>',
+      );
       await action.onKeyDown(event);
       expect(svg(key)).toContain(pressed);
       if (pressed === "CODEX RESETS") {
@@ -61,6 +66,9 @@ describe("fixed Codex key press behavior", () => {
       expect(svg(key)).toContain(pressed);
       await action.onKeyDown(event);
       expect(svg(key)).toContain(initial);
+      expect(svg(key)).toContain(
+        '<rect width="144" height="6" fill="#33D9FF"/>',
+      );
       expect(key.calls.some((c) => c.method === "showAlert")).toBe(false);
     },
   );
