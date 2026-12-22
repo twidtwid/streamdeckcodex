@@ -1,7 +1,7 @@
 # Connected control audit — November 14–15, 2026
 
 > Historical test record. This work predates the Antigravity keys.
-> For DeckMeter v0.3.2, see the [Claude Code, Codex and Antigravity layout](../README.md#build-a-33-layout)
+> For DeckMeter v0.3.3, see the [Claude Code, Codex and Antigravity layout](../README.md#build-a-33-layout)
 > and [current desktop controls](macos-26.md#desktop-targeting).
 
 Status: software and installed-profile qualification completed. Expanded Local, genuine SSH, and classic Cloud coverage supersedes the earlier limited adapter audit. The test used separate Plus and Mini profiles.

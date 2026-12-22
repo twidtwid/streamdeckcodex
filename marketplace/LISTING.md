@@ -38,8 +38,10 @@ Formerly Stream Deck Codex. The code and installer are free on GitHub.
 
 DeckMeter is independent of Anthropic, OpenAI, Google, Elgato and Corsair.
 
-## DeckMeter v0.3.2
+## DeckMeter v0.3.3
 
+- Updated all 18 tooltips to identify the app, key or dial, and what a press does.
+- Added a Stream Deck 8.0 setup guide for a three-app layout. Set each Approval Mode key’s app in the inspector.
 - Tested on Corsair Galleon 100 SD, Stream Deck + and Stream Deck Mini. Place actions manually on the Galleon.
 - The Reasoning dial follows the exact Codex model version and shows N/A when effort is fixed.
 - Install the optional macOS 26 Codex usage agent with one Terminal command.
